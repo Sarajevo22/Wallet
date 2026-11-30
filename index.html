@@ -113,6 +113,15 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 details summary{list-style:none;cursor:pointer;color:var(--mu);font-size:15px;font-weight:600}
 details summary::-webkit-details-marker{display:none}
 details[open] summary{margin-bottom:8px}
+/* Análisis escrito del mes */
+.an{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.4}
+.an:first-of-type{border-top:0}
+.an>i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:7px;background:var(--blue)}
+.an.sube>i,.an.alerta>i{background:var(--red)}
+.an.bien>i{background:var(--grn)}
+.an b{white-space:nowrap}
+.an .lk{color:var(--blue);font-size:14px;white-space:nowrap}
+.lnk{border:0;background:none;color:var(--blue);font:inherit;font-size:14px;padding:0;float:right}
 </style>
 </head>
 <body>
@@ -134,7 +143,7 @@ const corto=f=>{const p=f.split('-');return new Date(p[0],p[1]-1,p[2]).toLocaleD
 /* ---------- Conexión con Apps Script (URL + clave guardadas en este iPhone) ---------- */
 const CFG={get(k){try{return localStorage.getItem('billetera_'+k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem('billetera_'+k,v)}catch(e){}}};
 // Nombre de la función de Apps Script -> [fn de la API, parámetros]
-const API={App_inicio:['inicio',['fresh']],App_movimientos:['movimientos',['mes','fresh']],App_vencimientos:['vencimientos',['fresh']],App_cuotas:['cuotas',['fresh']],App_prestamo:['prestamo',['fresh']],App_activos:['activos',['fresh']],App_ipc:['ipc',['fresh']],App_super:['super',['fresh']],App_resumenAnual:['resumenAnual',['fresh']],App_salario:['salario',['fresh']],App_cuotasMes:['cuotasMes',['mes','fresh']],App_cuotasPorMes:['cuotasPorMes',['fresh']],App_superMes:['superMes',['fresh']]};
+const API={App_inicio:['inicio',['fresh']],App_movimientos:['movimientos',['mes','fresh']],App_vencimientos:['vencimientos',['fresh']],App_cuotas:['cuotas',['fresh']],App_prestamo:['prestamo',['fresh']],App_activos:['activos',['fresh']],App_ipc:['ipc',['fresh']],App_super:['super',['fresh']],App_resumenAnual:['resumenAnual',['fresh']],App_salario:['salario',['fresh']],App_cuotasMes:['cuotasMes',['mes','fresh']],App_cuotasPorMes:['cuotasPorMes',['fresh']],App_superMes:['superMes',['fresh']],App_cuotasFin:['cuotasFin',['fresh']],App_analisis:['analisis',['mes','fresh']]};
 async function run(fn,...a){
   const url=CFG.get('url'),key=CFG.get('key');
   if(!url||!key){config();throw new Error('Falta configurar la conexión')}
@@ -167,7 +176,7 @@ const IC={
 const TABS=[['inicio','Inicio'],['movs','Movimientos'],['venc','Vencimientos'],['activos','Activos'],['mas','Más']];
 // [texto, pestaña] o [texto, número de fase si todavía no existe]
 const MENU=[['Tarjetas','tarj'],['Cuotas','cuotas'],['Préstamo','prest'],['Súper','super'],['Resumen Anual','anual'],['Consumos por categoría','consumos'],['Salario','salario'],['Inflación','ipc'],['Configuración','config']];
-const S={tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,venc:null,cmes:'',cat:'',volver:'',cuo:null,dia:'',smk:'',ssub:'',sup:null,smes:null,an:null,ames:'',sal:null,sali:-1,cq:null,cpm:null,cuom:''};
+const S={tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,venc:null,cmes:'',cat:'',volver:'',cuo:null,dia:'',smk:'',ssub:'',sup:null,smes:null,an:null,ames:'',sal:null,sali:-1,cq:null,cpm:null,cuom:'',cvista:'vig',cfin:null,anz:{}};
 // Días hasta una fecha en palabras
 const enDias=n=>n===0?'Hoy':n===1?'Mañana':n===-1?'Ayer':n<0?`Hace ${-n} días`:`En ${n} días`;
 // Mes en curso 'aaaa-mm' según la hora del iPhone
@@ -195,7 +204,8 @@ async function go(tab,fresh){
   try{
     if(tab==='inicio'){
       $('#ttl').textContent='Inicio';v.innerHTML=cargando;
-      v.innerHTML=vInicio(await run('App_inicio',!!fresh));
+      const d=await run('App_inicio',!!fresh);v.innerHTML=vInicio(d);
+      cargarAnalisis(d.mes,!!fresh,'ini');
     }else if(tab==='movs'){
       $('#ttl').textContent='Movimientos';v.innerHTML=cargando;
       if(S.cat){
@@ -211,6 +221,7 @@ async function go(tab,fresh){
       v.innerHTML=vVenc(tab);
     }else if(tab==='cuotas'){
       $('#ttl').textContent='Cuotas';v.innerHTML=cargando;
+      if(S.cvista==='fin'){S.cfin=await run('App_cuotasFin',!!fresh);v.innerHTML=vCuotasFin();return}
       const r=await Promise.all([run('App_cuotas',!!fresh),run('App_cuotasPorMes',!!fresh)]);
       S.cq=r[0];S.cpm=r[1];if(!S.cpm.meses.find(m=>m.k===S.cuom))S.cuom=(S.cpm.meses[0]||{}).k||'';
       v.innerHTML=vCuotas(S.cq);
@@ -227,6 +238,7 @@ async function go(tab,fresh){
       $('#ttl').textContent=P[0];v.innerHTML=cargando;
       if(tab==='super'){S.ssub='';if(!fresh)S.smk='';const r=await Promise.all([run('App_super',!!fresh),run('App_superMes',!!fresh)]);S.sup=r[0];S.smes=r[1];v.innerHTML=vSuper(S.sup);return}
       v.innerHTML=P[2](await run(P[1],!!fresh));
+      if(tab==='consumos'&&S.cmes)cargarAnalisis(S.cmes,!!fresh,'full');
     }
   }catch(e){falla(e)}
 }
@@ -240,6 +252,7 @@ function vInicio(d){
   let h=`<div class="hero"><small>Gastos de ${esc(mesTxt(d.mes).split(' ')[0].toLowerCase())}</small><b>${ppal(d.gas)}</b>${usdSub(d.gas,'usd')}</div>`;
   h+=`<div class="two"><div class="card"><small>Ingresos</small><b class="pos">${ppal(d.ing)}</b>${usdSub(d.ing)}</div>`;
   h+=`<div class="card"><small>${salLbl}</small><b class="${salCls}">${ppal(sal)}</b>${usdSub(sal)}</div></div>`;
+  h+='<div id="analisis"></div>';
   if(tot>0)h+=`<div class="card"><h2>${esc(d.catsTitulo)}</h2>${d.catsNota?`<p class="nota">${esc(d.catsNota)}</p>`:''}${dona(d.cats,tot,d.mes)}${d.cats.map((c,i)=>`<div class="row tap" data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${d.mes}','inicio')"><span class="dot" style="background:${COL[i%COL.length]}"></span><div class="g"><div>${esc(c.n)}</div></div><div class="r">${money(c.v)}<div class="sub">${(c.v/tot*100).toFixed(1).replace('.',',')}%${c.usd?` · ${money(c.usd,'USD')}`:''}</div></div></div>`).join('')}</div>`;
   (d.secciones||[]).forEach(s=>{
     h+=`<div class="card"><h2>${esc(s.titulo)}</h2>${s.filas.map(f=>`<div class="row"><div class="g"><div>${esc(f.label)}</div></div><div class="r">${esc(f.texto)}</div></div>`).join('')}</div>`;
@@ -372,11 +385,12 @@ function vTarjetas(d){
 
 /* ---------- Fase 2: Cuotas ---------- */
 function selCuota(i){S.cuom=S.cpm.meses[i].k;$('#view').innerHTML=vCuotas(S.cq)}
+const segCuotas=()=>`<div class="seg"><button class="${S.cvista!=='fin'?'on':''}" onclick="S.cvista='vig';go('cuotas')">Vigentes</button><button class="${S.cvista==='fin'?'on':''}" onclick="S.cvista='fin';go('cuotas')">Finalizadas</button></div>`;
 function vCuotas(d){
   const ms=(S.cpm&&S.cpm.meses)||[];
-  if(!ms.length)return '<div class="empty"><b>Sin cuotas</b>No hay compras en cuotas en curso.</div>';
+  if(!ms.length)return segCuotas()+'<div class="empty"><b>Sin cuotas</b>No hay compras en cuotas en curso.</div>';
   const i=Math.max(0,ms.findIndex(m=>m.k===S.cuom)),m=ms[i],esHoy=m.k===S.cpm.mes;
-  let h=`<div class="hero"><small>Cuotas de ${esc(mesTxt(m.k).split(' ')[0].toLowerCase())}${esHoy?'':' '+esc(m.k.slice(0,4))}</small><b>${money(m.v)}</b><div class="usd">${m.items.length} ${m.items.length===1?'compra':'compras'} en cuotas</div></div>`;
+  let h=segCuotas()+`<div class="hero"><small>Cuotas de ${esc(mesTxt(m.k).split(' ')[0].toLowerCase())}${esHoy?'':' '+esc(m.k.slice(0,4))}</small><b>${money(m.v)}</b><div class="usd">${m.items.length} ${m.items.length===1?'compra':'compras'} en cuotas</div></div>`;
   h+=`<div class="card"><h2>Compromiso por mes</h2>${barras(ms.map(x=>({v:x.v,l:mesCorto(x.k)})),i,'selCuota')}<p class="sub" style="margin-top:6px">Tocá un mes para ver sus cuotas.</p></div>`;
   h+=`<div class="card"><h2>Cuotas de ${mesK(m.k).toLowerCase()}</h2>${m.items.map(x=>{
     const pct=x.cuotas&&x.nro?Math.round(x.nro/x.cuotas*100):0;
@@ -384,6 +398,47 @@ function vCuotas(d){
     return `<div class="row" style="display:block"><div style="display:flex;gap:12px;align-items:center"><div class="g"><div>${esc(x.n)}${ult}</div><div class="sub"><span class="cdot" style="background:${colCat(x.cat)}"></span>${esc(x.cat)}${x.nro?` · cuota ${x.nro} de ${x.cuotas}`:x.cuotas?` · ${x.cuotas} cuotas`:''}</div></div><div class="r">${money(x.v)}<div class="sub">de ${money(x.total)}</div></div></div><div class="prog"><i style="width:${pct}%"></i></div></div>`;
   }).join('')}</div>`;
   return h;
+}
+
+/* ---------- Cuotas finalizadas (AppFase5.gs) ---------- */
+// Agrupadas por el mes en que pagaron la última cuota
+function vCuotasFin(){
+  const d=S.cfin,L=(d&&d.items)||[];
+  if(!L.length)return segCuotas()+'<div class="empty"><b>Sin cuotas finalizadas</b>Todavía no terminó ninguna compra en cuotas.</div>';
+  let h=segCuotas()+`<div class="hero"><small>Compras en cuotas ya pagadas</small><b>${money(d.total)}</b><div class="usd">${L.length} ${L.length===1?'compra':'compras'}</div></div>`;
+  const g={};L.forEach(x=>(g[x.fin]=g[x.fin]||[]).push(x));
+  Object.keys(g).sort().reverse().forEach(k=>{
+    h+=`<div class="dn">Terminaron en ${esc(mesTxt(k).toLowerCase())}</div><div class="card">${g[k].map(filaFin).join('')}</div>`;
+  });
+  return h+'<p class="sub" style="text-align:center;margin-top:6px">Salen de Cuotas_Auto. El mes de inicio se calcula contando las cuotas hacia atrás.</p>';
+}
+const filaFin=x=>`<div class="row"><div class="g"><div>${esc(x.n)}</div><div class="sub"><span class="cdot" style="background:${colCat(x.cat)}"></span>${esc(x.cat)} · ${x.cuotas} ${x.cuotas===1?'cuota':'cuotas'} de ${money(x.vc)}</div><div class="sub">${esc(cap(mesCorto(x.ini)))} ${x.ini.slice(2,4)} – ${esc(mesCorto(x.fin))} ${x.fin.slice(2,4)}</div></div><div class="r">${money(x.total)}</div></div>`;
+
+/* ---------- Análisis escrito del mes (AppFase5.gs) ---------- */
+// **texto** -> negrita (después de escapar)
+const negrita=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+function frase(f,mes){
+  const ir=f.cat?` <span class="lk tap" data-cat="${esc(f.cat)}" onclick="verCat(this.dataset.cat,'${mes}','consumos')">Ver movimientos ›</span>`:'';
+  return `<div class="an ${f.tipo}"><i></i><div>${negrita(f.txt)}${ir}</div></div>`;
+}
+// modo 'ini' = destacados en Inicio · 'full' = análisis completo en Consumos
+async function cargarAnalisis(mes,fresh,modo){
+  const el=$('#analisis');if(!el)return;
+  try{
+    const a=!fresh&&S.anz[mes]?S.anz[mes]:await run('App_analisis',mes,fresh);
+    S.anz[mes]=a;
+    const box=$('#analisis');if(!box)return;
+    box.innerHTML=modo==='ini'?vAnalisisIni(a):vAnalisis(a);
+  }catch(e){const box=$('#analisis');if(box)box.innerHTML=`<div class="card"><h2>Análisis del mes</h2><p class="sub">No se pudo armar: ${esc(e.message||e)}. Revisá que AppFase5.gs esté en la implementación.</p></div>`}
+}
+function vAnalisisIni(a){
+  const fs=a.frases.filter(f=>f.top);if(!fs.length)return '';
+  return `<div class="card"><h2>Resumen del mes<button class="lnk" onclick="S.cmes='${a.mes}';go('consumos')">Ver análisis ›</button></h2>${fs.map(f=>`<div class="an ${f.tipo}"><i></i><div>${negrita(f.txt)}</div></div>`).join('')}</div>`;
+}
+function vAnalisis(a){
+  if(!a.frases.length)return '';
+  const nota=a.base.length?`Se compara con el promedio de ${a.base.length} ${a.base.length===1?'mes':'meses'} (${a.base.map(mesCorto).join(', ')})${a.fuera.length?`. Quedan afuera ${a.fuera.map(mesCorto).join(', ')} porque tienen pocas categorías cargadas`:''}.`:'Todavía no hay meses anteriores completos para comparar.';
+  return `<div class="card"><h2>Análisis de ${esc(mesTxt(a.mes).split(' ')[0].toLowerCase())}</h2>${a.frases.map(f=>frase(f,a.mes)).join('')}<p class="sub" style="margin-top:10px">${esc(nota)}</p></div>`;
 }
 
 /* ---------- Fase 2: Préstamo ---------- */
@@ -500,6 +555,7 @@ function vConsumos(d){
   const ant=n=>{const c=prev&&prev.cats.find(x=>x.n===n);return c?c.v:null};
   let h=`<div class="tools"><select onchange="S.cmes=this.value;go('consumos')">${ms.slice().reverse().map(x=>`<option value="${x.k}" ${x.k===m.k?'selected':''}>${mesK(x.k)}</option>`).join('')}</select></div>`;
   h+=`<div class="hero"><small>Consumo de ${esc(mesTxt(m.k).split(' ')[0].toLowerCase())}</small><b>${money(tot)}</b><div class="usd">Incluye las cuotas con tarjeta del mes</div></div>`;
+  h+='<div id="analisis"><div class="card"><h2>Análisis del mes</h2><p class="sub">Armando el análisis…</p></div></div>';
   h+=`<div class="card"><h2>Por categoría</h2><p class="nota">Tocá una categoría para ver sus movimientos.</p>${cats.map(c=>{const a=ant(c.n),dif=a?Math.round((c.v-a)/a*100):null;
     return `<div class="row tap" style="display:block" data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${m.k}','consumos')"><div style="display:flex;gap:12px"><div class="g"><div>${esc(c.n)}</div><div class="sub">${(c.v/tot*100).toFixed(1).replace('.',',')}%${dif!=null?` · <span class="${dif>0?'neg':'pos'}">${dif>0?'+':''}${dif}%</span> vs. mes anterior`:''}</div></div><div class="r">${money(c.v)}${c.usd?`<div class="sub">${money(c.usd,'USD')}</div>`:''}</div></div><div class="prog"><i style="width:${Math.round(c.v/max*100)}%;background:${colCat(c.n)}"></i></div></div>`}).join('')}</div>`;
   if(pt)h+=`<div class="card"><div class="kv"><span>Pago de tarjetas (sale de la cuenta)</span>${money(pt.v)}</div></div>`;
