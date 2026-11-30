@@ -113,14 +113,17 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 details summary{list-style:none;cursor:pointer;color:var(--mu);font-size:15px;font-weight:600}
 details summary::-webkit-details-marker{display:none}
 details[open] summary{margin-bottom:8px}
-/* Análisis escrito del mes */
-.an{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.4}
+/* Análisis con IA */
+.an{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.45}
 .an:first-of-type{border-top:0}
 .an>i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:7px;background:var(--blue)}
 .an.sube>i,.an.alerta>i{background:var(--red)}
-.an.bien>i{background:var(--grn)}
-.an b{white-space:nowrap}
-.an .lk{color:var(--blue);font-size:14px;white-space:nowrap}
+.an.bien>i,.an.rec>i{background:var(--grn)}
+.an.alerta{color:var(--red)}
+.ia-tit{font-size:18px;font-weight:600;line-height:1.35;margin-bottom:4px}
+.ia-txt{font-size:15px;line-height:1.5}
+.ia-vs{background:rgba(93,180,251,.1);border-radius:14px;padding:12px;margin-top:12px;font-size:15px;line-height:1.45}
+.ia-vs small{display:block;color:var(--blue);font-size:13px;font-weight:600;margin-bottom:4px}
 .lnk{border:0;background:none;color:var(--blue);font:inherit;font-size:14px;padding:0;float:right}
 </style>
 </head>
@@ -143,7 +146,7 @@ const corto=f=>{const p=f.split('-');return new Date(p[0],p[1]-1,p[2]).toLocaleD
 /* ---------- Conexión con Apps Script (URL + clave guardadas en este iPhone) ---------- */
 const CFG={get(k){try{return localStorage.getItem('billetera_'+k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem('billetera_'+k,v)}catch(e){}}};
 // Nombre de la función de Apps Script -> [fn de la API, parámetros]
-const API={App_inicio:['inicio',['fresh']],App_movimientos:['movimientos',['mes','fresh']],App_vencimientos:['vencimientos',['fresh']],App_cuotas:['cuotas',['fresh']],App_prestamo:['prestamo',['fresh']],App_activos:['activos',['fresh']],App_ipc:['ipc',['fresh']],App_super:['super',['fresh']],App_resumenAnual:['resumenAnual',['fresh']],App_salario:['salario',['fresh']],App_cuotasMes:['cuotasMes',['mes','fresh']],App_cuotasPorMes:['cuotasPorMes',['fresh']],App_superMes:['superMes',['fresh']],App_cuotasFin:['cuotasFin',['fresh']],App_analisis:['analisis',['mes','fresh']]};
+const API={App_inicio:['inicio',['fresh']],App_movimientos:['movimientos',['mes','fresh']],App_vencimientos:['vencimientos',['fresh']],App_cuotas:['cuotas',['fresh']],App_prestamo:['prestamo',['fresh']],App_activos:['activos',['fresh']],App_ipc:['ipc',['fresh']],App_super:['super',['fresh']],App_resumenAnual:['resumenAnual',['fresh']],App_salario:['salario',['fresh']],App_cuotasMes:['cuotasMes',['mes','fresh']],App_cuotasPorMes:['cuotasPorMes',['fresh']],App_superMes:['superMes',['fresh']],App_cuotasFin:['cuotasFin',['fresh']],App_analisisIA:['analisisIA',['mes']],App_analisisIAGuardado:['analisisIAGuardado',['mes']]};
 async function run(fn,...a){
   const url=CFG.get('url'),key=CFG.get('key');
   if(!url||!key){config();throw new Error('Falta configurar la conexión')}
@@ -175,8 +178,8 @@ const IC={
  mas:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.2"/>'};
 const TABS=[['inicio','Inicio'],['movs','Movimientos'],['venc','Vencimientos'],['activos','Activos'],['mas','Más']];
 // [texto, pestaña] o [texto, número de fase si todavía no existe]
-const MENU=[['Tarjetas','tarj'],['Cuotas','cuotas'],['Préstamo','prest'],['Súper','super'],['Resumen Anual','anual'],['Consumos por categoría','consumos'],['Salario','salario'],['Inflación','ipc'],['Configuración','config']];
-const S={tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,venc:null,cmes:'',cat:'',volver:'',cuo:null,dia:'',smk:'',ssub:'',sup:null,smes:null,an:null,ames:'',sal:null,sali:-1,cq:null,cpm:null,cuom:'',cvista:'vig',cfin:null,anz:{}};
+const MENU=[['Análisis del mes (IA)','ia'],['Tarjetas','tarj'],['Cuotas','cuotas'],['Préstamo','prest'],['Súper','super'],['Resumen Anual','anual'],['Consumos por categoría','consumos'],['Salario','salario'],['Inflación','ipc'],['Configuración','config']];
+const S={tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,venc:null,cmes:'',cat:'',volver:'',cuo:null,dia:'',smk:'',ssub:'',sup:null,smes:null,an:null,ames:'',sal:null,sali:-1,cq:null,cpm:null,cuom:'',cvista:'vig',cfin:null,ia:{},iames:'',iavista:'mov',iagen:false,iaerr:''};
 // Días hasta una fecha en palabras
 const enDias=n=>n===0?'Hoy':n===1?'Mañana':n===-1?'Ayer':n<0?`Hace ${-n} días`:`En ${n} días`;
 // Mes en curso 'aaaa-mm' según la hora del iPhone
@@ -205,7 +208,7 @@ async function go(tab,fresh){
     if(tab==='inicio'){
       $('#ttl').textContent='Inicio';v.innerHTML=cargando;
       const d=await run('App_inicio',!!fresh);v.innerHTML=vInicio(d);
-      cargarAnalisis(d.mes,!!fresh,'ini');
+      cargarIAIni(d.mes);
     }else if(tab==='movs'){
       $('#ttl').textContent='Movimientos';v.innerHTML=cargando;
       if(S.cat){
@@ -225,6 +228,12 @@ async function go(tab,fresh){
       const r=await Promise.all([run('App_cuotas',!!fresh),run('App_cuotasPorMes',!!fresh)]);
       S.cq=r[0];S.cpm=r[1];if(!S.cpm.meses.find(m=>m.k===S.cuom))S.cuom=(S.cpm.meses[0]||{}).k||'';
       v.innerHTML=vCuotas(S.cq);
+    }else if(tab==='ia'){
+      $('#ttl').textContent='Análisis del mes';if(!S.iames)S.iames=hoyK();
+      if(S.iagen){v.innerHTML=vIA();return}
+      v.innerHTML=cargando;
+      if(fresh||!S.ia[S.iames])S.ia[S.iames]=await run('App_analisisIAGuardado',S.iames);
+      if(S.tab==='ia')v.innerHTML=vIA();
     }else if(tab==='prest'){
       $('#ttl').textContent='Préstamo';v.innerHTML=cargando;
       v.innerHTML=vPrest(await run('App_prestamo',!!fresh));
@@ -238,7 +247,6 @@ async function go(tab,fresh){
       $('#ttl').textContent=P[0];v.innerHTML=cargando;
       if(tab==='super'){S.ssub='';if(!fresh)S.smk='';const r=await Promise.all([run('App_super',!!fresh),run('App_superMes',!!fresh)]);S.sup=r[0];S.smes=r[1];v.innerHTML=vSuper(S.sup);return}
       v.innerHTML=P[2](await run(P[1],!!fresh));
-      if(tab==='consumos'&&S.cmes)cargarAnalisis(S.cmes,!!fresh,'full');
     }
   }catch(e){falla(e)}
 }
@@ -414,31 +422,55 @@ function vCuotasFin(){
 }
 const filaFin=x=>`<div class="row"><div class="g"><div>${esc(x.n)}</div><div class="sub"><span class="cdot" style="background:${colCat(x.cat)}"></span>${esc(x.cat)} · ${x.cuotas} ${x.cuotas===1?'cuota':'cuotas'} de ${money(x.vc)}</div><div class="sub">${esc(cap(mesCorto(x.ini)))} ${x.ini.slice(2,4)} – ${esc(mesCorto(x.fin))} ${x.fin.slice(2,4)}</div></div><div class="r">${money(x.total)}</div></div>`;
 
-/* ---------- Análisis escrito del mes (AppFase5.gs) ---------- */
+/* ---------- Análisis del mes con IA (AppFase6.gs) ---------- */
 // **texto** -> negrita (después de escapar)
 const negrita=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
-function frase(f,mes){
-  const ir=f.cat?` <span class="lk tap" data-cat="${esc(f.cat)}" onclick="verCat(this.dataset.cat,'${mes}','consumos')">Ver movimientos ›</span>`:'';
-  return `<div class="an ${f.tipo}"><i></i><div>${negrita(f.txt)}${ir}</div></div>`;
+const fechaGen=g=>{if(!g)return '';const p=g.split('T');return corto(p[0])+' '+(p[1]||'')};
+const iaLista=(arr,cls)=>(arr||[]).map(t=>`<div class="an ${cls||''}"><i></i><div>${negrita(t)}</div></div>`).join('');
+const iaRec=r=>`<div class="an rec"><i></i><div><b>${esc(r.titulo||'')}.</b> ${negrita(r.detalle||'')}${r.ahorro_mensual>0?`<div><span class="tag blue" style="margin:6px 0 0">Ahorro ≈ ${money(r.ahorro_mensual)} por mes</span></div>`:''}</div></div>`;
+const mesesIA=()=>{const out=[];let p=hoyK().split('-').map(Number),y=p[0],m=p[1];for(let i=0;i<12;i++){out.push(y+'-'+String(m).padStart(2,'0'));m--;if(!m){m=12;y--}}return out};
+// Inicio: solo lee el análisis guardado (no llama a la IA)
+async function cargarIAIni(mes){
+  if(!$('#analisis'))return;
+  try{const a=S.ia[mes]||await IA_GET('analisisIAGuardado',mes);S.ia[mes]=a;const box=$('#analisis');if(box)box.innerHTML=vIAIni(a)}catch(e){}
 }
-// modo 'ini' = destacados en Inicio · 'full' = análisis completo en Consumos
-async function cargarAnalisis(mes,fresh,modo){
-  const el=$('#analisis');if(!el)return;
-  try{
-    const a=!fresh&&S.anz[mes]?S.anz[mes]:await run('App_analisis',mes,fresh);
-    S.anz[mes]=a;
-    const box=$('#analisis');if(!box)return;
-    box.innerHTML=modo==='ini'?vAnalisisIni(a):vAnalisis(a);
-  }catch(e){const box=$('#analisis');if(box)box.innerHTML=`<div class="card"><h2>Análisis del mes</h2><p class="sub">No se pudo armar: ${esc(e.message||e)}. Revisá que AppFase5.gs esté en la implementación.</p></div>`}
+function vIAIni(a){
+  if(a.vacio)return `<div class="card tap" onclick="S.iames='${a.mes}';go('ia')"><h2>Análisis del mes con IA</h2><p class="sub">Todavía no lo generaste para este mes. Entrá para armarlo: qué pasó con tus ingresos y gastos, qué podés mejorar y cómo les fue a tus activos contra la inflación ›</p></div>`;
+  return `<div class="card"><h2>Análisis del mes<button class="lnk" onclick="S.iames='${a.mes}';go('ia')">Ver completo ›</button></h2><p class="ia-tit">${negrita(a.titular||'')}</p>${iaLista((a.alertas||[]).slice(0,1),'alerta')}${(a.recomendaciones||[]).slice(0,2).map(iaRec).join('')}<p class="sub" style="margin-top:8px">Generado el ${esc(fechaGen(a.generado))}</p></div>`;
 }
-function vAnalisisIni(a){
-  const fs=a.frases.filter(f=>f.top);if(!fs.length)return '';
-  return `<div class="card"><h2>Resumen del mes<button class="lnk" onclick="S.cmes='${a.mes}';go('consumos')">Ver análisis ›</button></h2>${fs.map(f=>`<div class="an ${f.tipo}"><i></i><div>${negrita(f.txt)}</div></div>`).join('')}</div>`;
+async function generarIA(){
+  const mes=S.iames;S.iagen=true;S.iaerr='';$('#view').innerHTML=vIA();
+  try{S.ia[mes]=await IA_GET('analisisIA',mes)}catch(e){S.iaerr=e.message||String(e)}
+  S.iagen=false;if(S.tab==='ia'&&S.iames===mes)$('#view').innerHTML=vIA();
 }
-function vAnalisis(a){
-  if(!a.frases.length)return '';
-  const nota=a.base.length?`Se compara con el promedio de ${a.base.length} ${a.base.length===1?'mes':'meses'} (${a.base.map(mesCorto).join(', ')})${a.fuera.length?`. Quedan afuera ${a.fuera.map(mesCorto).join(', ')} porque tienen pocas categorías cargadas`:''}.`:'Todavía no hay meses anteriores completos para comparar.';
-  return `<div class="card"><h2>Análisis de ${esc(mesTxt(a.mes).split(' ')[0].toLowerCase())}</h2>${a.frases.map(f=>frase(f,a.mes)).join('')}<p class="sub" style="margin-top:10px">${esc(nota)}</p></div>`;
+function iaMovs(a){
+  const mv=a.movimientos||{},recs=a.recomendaciones||[],aho=recs.reduce((s,r)=>s+(r.ahorro_mensual>0?r.ahorro_mensual:0),0);
+  let h=`<div class="card"><h2>Movimientos del mes</h2><p class="ia-txt">${negrita(mv.resumen||'')}</p></div>`;
+  if((mv.ingresos||[]).length)h+=`<div class="card"><h2>Ingresos</h2>${iaLista(mv.ingresos,'bien')}</div>`;
+  if((mv.egresos||[]).length)h+=`<div class="card"><h2>Egresos</h2>${iaLista(mv.egresos,'sube')}</div>`;
+  if(recs.length)h+=`<div class="card"><h2>Qué podés mejorar</h2>${recs.map(iaRec).join('')}${aho?`<div class="kv" style="margin-top:6px"><span>Si aplicás todo</span><b class="pos">≈ ${money(aho)} por mes</b></div>`:''}</div>`;
+  return h;
+}
+function iaActivos(a){
+  const ac=a.activos||{};
+  let h=`<div class="card"><h2>Activos en el mes</h2><p class="ia-txt">${negrita(ac.resumen||'')}</p>${ac.vs_inflacion?`<div class="ia-vs"><small>Contra la inflación</small>${negrita(ac.vs_inflacion)}</div>`:''}</div>`;
+  if((ac.puntos||[]).length)h+=`<div class="card"><h2>Cómo le fue a cada uno</h2>${iaLista(ac.puntos)}</div>`;
+  if((ac.sugerencias||[]).length)h+=`<div class="card"><h2>Sugerencias</h2>${iaLista(ac.sugerencias,'rec')}</div>`;
+  return h;
+}
+const iaPie=a=>`<p class="sub" style="text-align:center;margin:6px 0 14px">Generado el ${esc(fechaGen(a.generado))} con IA (Gemini). Puede equivocarse: revisá los números antes de decidir.<br><button class="chip" style="margin-top:10px" onclick="generarIA()">Actualizar análisis</button></p>`;
+const iaVacio=()=>`<div class="card"><h2>Análisis con IA</h2><p class="sub" style="margin-bottom:12px">Gemini lee los movimientos del mes (y de los 3 anteriores), las cuotas, los activos y la inflación. Te devuelve qué cambió y por qué, qué podés mejorar con un ahorro estimado y cómo les fue a tus inversiones contra el IPC.</p><button class="chip on" style="width:100%" onclick="generarIA()">Generar análisis</button></div>`;
+const iaSel=mes=>`<div class="tools"><select onchange="S.iames=this.value;S.iaerr='';go('ia')">${mesesIA().map(k=>`<option value="${k}" ${k===mes?'selected':''}>${esc(mesTxt(k))}</option>`).join('')}</select></div>`;
+const IA_GET=(fn,mes)=>run(fn==='analisisIA'?'App_analisisIA':'App_analisisIAGuardado',mes);
+function vIA(){
+  const mes=S.iames,a=S.ia[mes];
+  let h=iaSel(mes);
+  if(S.iaerr)h+=`<div class="card"><p class="neg">${esc(S.iaerr)}</p></div>`;
+  if(S.iagen)return h+`<div class="empty"><b>Analizando ${esc(mesTxt(mes).toLowerCase())}…</b>La IA está leyendo tus movimientos y activos. Puede tardar hasta un minuto.</div>`;
+  if(!a||a.vacio)return h+iaVacio();
+  h+=`<div class="card"><p class="ia-tit">${negrita(a.titular||'')}</p>${iaLista(a.alertas,'alerta')}</div>`;
+  h+=`<div class="seg"><button class="${S.iavista!=='act'?'on':''}" onclick="S.iavista='mov';$('#view').innerHTML=vIA()">Movimientos</button><button class="${S.iavista==='act'?'on':''}" onclick="S.iavista='act';$('#view').innerHTML=vIA()">Activos</button></div>`;
+  return h+(S.iavista==='act'?iaActivos(a):iaMovs(a))+iaPie(a);
 }
 
 /* ---------- Fase 2: Préstamo ---------- */
@@ -555,7 +587,6 @@ function vConsumos(d){
   const ant=n=>{const c=prev&&prev.cats.find(x=>x.n===n);return c?c.v:null};
   let h=`<div class="tools"><select onchange="S.cmes=this.value;go('consumos')">${ms.slice().reverse().map(x=>`<option value="${x.k}" ${x.k===m.k?'selected':''}>${mesK(x.k)}</option>`).join('')}</select></div>`;
   h+=`<div class="hero"><small>Consumo de ${esc(mesTxt(m.k).split(' ')[0].toLowerCase())}</small><b>${money(tot)}</b><div class="usd">Incluye las cuotas con tarjeta del mes</div></div>`;
-  h+='<div id="analisis"><div class="card"><h2>Análisis del mes</h2><p class="sub">Armando el análisis…</p></div></div>';
   h+=`<div class="card"><h2>Por categoría</h2><p class="nota">Tocá una categoría para ver sus movimientos.</p>${cats.map(c=>{const a=ant(c.n),dif=a?Math.round((c.v-a)/a*100):null;
     return `<div class="row tap" style="display:block" data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${m.k}','consumos')"><div style="display:flex;gap:12px"><div class="g"><div>${esc(c.n)}</div><div class="sub">${(c.v/tot*100).toFixed(1).replace('.',',')}%${dif!=null?` · <span class="${dif>0?'neg':'pos'}">${dif>0?'+':''}${dif}%</span> vs. mes anterior`:''}</div></div><div class="r">${money(c.v)}${c.usd?`<div class="sub">${money(c.usd,'USD')}</div>`:''}</div></div><div class="prog"><i style="width:${Math.round(c.v/max*100)}%;background:${colCat(c.n)}"></i></div></div>`}).join('')}</div>`;
   if(pt)h+=`<div class="card"><div class="kv"><span>Pago de tarjetas (sale de la cuenta)</span>${money(pt.v)}</div></div>`;
