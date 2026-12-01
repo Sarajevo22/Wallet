@@ -31,6 +31,8 @@ h1{font-size:15px;font-weight:600;color:var(--mu)}
 .hero small{color:var(--mu);font-size:15px}
 .hero b{display:block;font-size:46px;font-weight:700;letter-spacing:-1px;margin-top:2px}
 .hero .usd{color:var(--mu);font-size:16px;margin-top:2px}
+.hero2{margin:-6px 0 18px}.hero2 small{font-size:13px}.hero2 b{font-size:28px;letter-spacing:-.5px}.hero2 .usd{font-size:14px}
+.card.dol .kv:first-child{border-top:0}.kv.tot{font-weight:700;font-size:17px;align-items:center}.kv.tot span{color:var(--tx)}.kv.tot small{display:block;font-weight:400;font-size:12px;color:var(--mu);margin-top:2px}
 .card{background:var(--card);border-radius:24px;padding:16px;margin-bottom:14px}
 .card h2{font-size:15px;font-weight:600;color:var(--mu);margin-bottom:12px}
 .card .nota{color:var(--mu);font-size:13px;margin:-6px 0 12px}
@@ -712,7 +714,11 @@ function vActivos(d){
   const ars=d.carteras.find(c=>/^cartera ars$/i.test(c.titulo));
   const kv=(c,k)=>{const f=c&&c.filas.find(x=>x.k.toLowerCase()===k);return f?f.v:''};
   if(ars){const r=kv(ars,'rendimiento %');h+=`<div class="hero"><small>Cartera en pesos</small><b>${esc(kv(ars,'capital actual'))}</b><div class="usd">Rendimiento ${esc(kv(ars,'rendimiento total'))} · <span class="${pctCls(r)}">${esc(r)}</span></div></div>`;}
-  h+=d.carteras.filter(c=>c!==ars).map(c=>`<div class="card"><h2>${esc(c.titulo)}</h2>${c.filas.map(f=>`<div class="kv"><span>${esc(f.k)}</span>${esc(f.v)}</div>`).join('')}</div>`).join('');
+  // Encabezado minimalista: cartera USD más chica, dólar oficial, cartera en pesos al oficial y total (todo del Panel IPC)
+  const cart=re=>d.carteras.find(c=>re.test(c.titulo)),usd=cart(/^cartera usd$/i),conv=cart(/^cartera ars \(usd\)$/i),tot=cart(/^cartera total/i);
+  if(usd){const r=kv(usd,'rendimiento %');h+=`<div class="hero hero2"><small>Cartera en dólares</small><b>${esc(kv(usd,'capital actual'))}</b><div class="usd">Rendimiento ${esc(kv(usd,'rendimiento total'))} · <span class="${pctCls(r)}">${esc(r)}</span></div></div>`;}
+  const of=kv(conv,'dólar oficial'),eq=kv(conv,'capital a dólar oficial'),tt=kv(tot,'total');
+  if(of||eq||tt)h+=`<div class="card dol">${of?`<div class="kv"><span>Dólar oficial</span>${esc(of)}</div>`:''}${eq?`<div class="kv"><span>Cartera en pesos al oficial</span>${esc(eq)}</div>`:''}${tt?`<div class="kv tot"><span>Total en dólares<small>Incluye el saldo en dólares</small></span>${esc(tt)}</div>`:''}</div>`;
   const fila=a=>{const sub=[a.tipo,a.ini?'desde '+corto(a.ini):'',a.venc?'vence '+corto(a.venc):'',a.tna?'TNA '+a.tna:''].filter(Boolean).join(' · ');
     return `<div class="row${ED()?' ed':''}"${ED()?` data-n="${esc(a.n)}" onclick="accAct(this.dataset.n)"`:''}><div class="g"><div>${esc(a.n)}</div><div class="sub">${esc(sub)}</div></div><div class="r">${money(a.act,a.mon)}<div class="sub"><span class="${pctCls(a.pct)}">${esc(a.pct||'—')}</span>${a.real?` · real <span class="${pctCls(a.real)}">${esc(a.real)}</span>`:''}</div></div></div>`};
   if(d.activos.length)h+=`<div class="card"><h2>Activos (${d.activos.length})</h2>${d.activos.map(fila).join('')}</div>`;
