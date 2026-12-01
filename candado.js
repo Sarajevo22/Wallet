@@ -270,9 +270,10 @@
   /* ---------- Bloqueo automático ---------- */
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { oculto = Date.now(); guardar(); }
-    else if (LLAVE && oculto && Date.now() - oculto > (O.minutos || 3) * 60000) bloquear();
+    else if (LLAVE && oculto && Date.now() - oculto > minutos() * 60000) bloquear();
   });
   window.addEventListener('pagehide', () => { guardar(); });
+  const minutos = () => (CFG && CFG.minutos) || O.minutos || 3;
   async function bloquear() { await guardar(); location.reload(); } // recargar borra la llave y los datos de la memoria
 
   /* ---------- Público ---------- */
@@ -295,6 +296,8 @@
       });
     },
     hayBio: () => !!(CFG && CFG.bio),
+    minutos: () => minutos(),
+    async setMinutos(n) { CFG.minutos = Number(n) || 0; await escribir(kCfg(), CFG); },
     bioNombre,
     bioDisponible,
     async activarBio() { await activarBio(); },
