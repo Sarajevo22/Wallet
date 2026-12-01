@@ -189,6 +189,15 @@ circle.tap:hover{stroke-width:24}
 .dcat{display:grid;grid-template-columns:220px 1fr;gap:24px;align-items:center}
 .dcat .donut{margin:0}
 .lnk{border:0;background:none;color:var(--blue);font:inherit;font-size:14px;padding:0;float:right}
+.ibar{display:flex;height:10px;border-radius:6px;overflow:hidden;gap:2px;margin:2px 0 6px}
+.ibar b{min-width:3px}
+.idot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:1px}
+.kv.tap{cursor:pointer}
+.imas .ism{color:var(--mu);font-size:13px;margin:12px 0 2px}
+.imas summary::after{content:' ›'}
+details.imas[open] summary::after{content:''}
+.dash.ini{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:1100px){.dash.ini{grid-template-columns:1fr}}
 @media (max-width:1100px){.dash{grid-template-columns:1fr}}
 /* Análisis con IA */
 .an{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.45}
@@ -663,7 +672,7 @@ async function go(tab,fresh,quieto){
     }else if(tab==='inicio'){
       $('#ttl').textContent='Inicio';v.innerHTML=cargando;
       const [d,tj]=await Promise.all([run('App_inicio',!!fresh),post('edTarjetas').catch(()=>null)]);if(S.tab!=='inicio')return;
-      S.tjIni=tj;v.innerHTML=vInicioMac(d);cargarIAIni(d.mes);
+      S.tjIni=tj;v.innerHTML=vInicioMac(d);
     }else if(tab==='ia'){
       $('#ttl').textContent='Análisis con IA';if(!S.iames)S.iames=hoyK();
       if(S.iagen){v.innerHTML=vIA();return}
@@ -715,16 +724,32 @@ function vInicioMac(d){
   if(!sal&&d.ing&&d.gas){salLbl='Ingresos − gastos';sal={ars:d.ing.ars-d.gas.ars,usd:d.ing.usd-d.gas.usd}}
   const salCls=sal&&(sal.ars||sal.usd)<0?'neg':'';
   const mes=esc(mesTxt(d.mes).split(' ')[0].toLowerCase());
-  const tot=d.cats.reduce((a,c)=>a+c.v,0);
-  let h=`<div class="kpis"><div class="card big"><small>Gastos de ${mes}</small><b>${ppal(d.gas)}</b>${usdSub(d.gas)}</div><div class="card"><small>Ingresos de ${mes}</small><b class="pos">${ppal(d.ing)}</b>${usdSub(d.ing)}</div><div class="card"><small>${salLbl}</small><b class="${salCls}">${ppal(sal)}</b>${usdSub(sal)}</div></div>`;
-  let izq='<div id="analisis"></div>',der='';
-  if(tot>0)izq+=`<div class="card"><h2>${esc(d.catsTitulo)}<button class="lnk" onclick="go('consumos')">Ver por mes ›</button></h2>${d.catsNota?`<p class="nota">${esc(d.catsNota)}</p>`:''}<div class="dcat">${dona(d.cats,tot,d.mes)}<div>${d.cats.map((c,i)=>`<div class="row tap" data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${d.mes}','inicio')" title="Ver movimientos"><span class="dot" style="background:${COL[i%COL.length]}"></span><div class="g"><div>${esc(c.n)}</div></div><div class="r">${money(c.v)}<div class="sub">${(c.v/tot*100).toFixed(1).replace('.',',')}%${c.usd?` · ${money(c.usd,'USD')}`:''}</div></div></div>`).join('')}</div></div></div>`;
-  der+=cierresCard();
-  (d.secciones||[]).forEach((s,i)=>{
-    const c=`<div class="card"><h2>${esc(s.titulo)}</h2>${s.filas.map(f=>`<div class="kv"><span>${esc(f.label)}</span>${esc(f.texto)}</div>`).join('')}</div>`;
-    if(tot>0&&i%2===0)izq+=c;else der+=c;
-  });
-  return h+`<div class="dash"><div>${izq}</div><div>${der}</div></div>`;
+  let h=`<div class="kpis"><div class="card big"><small>Gastos de ${mes}</small><b>${ppal(d.gas)}</b>${usdSub(d.gas)}</div><div class="card tap" onclick="go('anual')"><small>Ingresos de ${mes}</small><b class="pos">${ppal(d.ing)}</b>${usdSub(d.ing)}</div><div class="card tap" onclick="go('anual')"><small>${salLbl}</small><b class="${salCls}">${ppal(sal)}</b>${usdSub(sal)}</div></div>`;
+  return h+`<div class="dash ini"><div>${iniBarra(d)}${iniMas(d)}</div><div><div class="card">${iniViene(d,S.tjIni)}</div></div></div>`;
+}
+/* ---------- Inicio minimalista (opción A) ---------- */
+// Barra fina con las 3 categorías más grandes + Otros. Tocar una abre sus movimientos.
+function iniBarra(d){
+  const tot=d.cats.reduce((a,c)=>a+c.v,0);if(!(tot>0))return '';
+  const top=d.cats.slice(0,3),resto=tot-top.reduce((a,c)=>a+c.v,0);
+  const seg=top.map((c,i)=>`<b style="flex:${c.v};background:${COL[i]}"></b>`).join('')+(resto>0?`<b style="flex:${resto};background:#56636c"></b>`:'');
+  return `<div class="card"><h2>En qué se fue<button class="lnk" onclick="go('consumos')">Ver todo ›</button></h2><div class="ibar">${seg}</div>${top.map((c,i)=>`<div class="kv tap" data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${d.mes}','inicio')"><span><i class="idot" style="background:${COL[i]}"></i>${esc(c.n)}</span>${money(c.v)}</div>`).join('')}</div>`;
+}
+// Lo que viene: vencimientos pendientes (vencidos y de hoy primero) + próximos cierres de tarjetas. Máximo 4.
+function iniViene(d,tj){
+  const hoy=(tj&&tj.hoy)||hoyYmd(),dias=f=>{const a=f.split('-'),b=hoy.split('-');return Math.round((new Date(a[0],a[1]-1,a[2])-new Date(b[0],b[1]-1,b[2]))/864e5)};
+  const L=(d.venc||[]).map(x=>{const n=dias(x.f);return {f:x.f,n,t:x.item,s:n<0?(n===-1?'Venció ayer':'Venció hace '+(-n)+' días'):n===0?'Vence hoy':n===1?'Vence mañana':'Vence el '+corto(x.f),m:monto(x.ars,x.usd),late:n<=0,go:'venc'}});
+  ((tj&&tj.items)||[]).filter(t=>!/^varios$/i.test(t.banco)).forEach(t=>{
+    const f=t.cierre&&t.cierre>=hoy?t.cierre:t.pcierre&&t.pcierre>=hoy?t.pcierre:'';if(!f)return;const n=dias(f);
+    L.push({f,n,t:t.n,s:n===0?'Cierra hoy':n===1?'Cierra mañana':'Cierra el '+corto(f),m:f===t.cierre?monto(t.ars,t.usd):'',late:false,go:'tarj'})});
+  L.sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:0);
+  const it=L.slice(0,4);
+  return `<h2>Lo que viene</h2>${it.length?it.map(x=>`<div class="row tap" onclick="go('${x.go}')"><div class="g"><div>${esc(x.t)}</div><div class="sub${x.late?' neg':''}">${esc(x.s)}</div></div><div class="r">${x.m}</div></div>`).join(''):'<p class="sub">Nada pendiente por ahora.</p>'}`;
+}
+// Resto del Dashboard (carteras, saldo líquido, estimado del mes próximo), plegado
+function iniMas(d){
+  const S2=(d.secciones||[]).filter(s=>!/mes en curso|vencimientos de hoy/i.test(s.titulo));if(!S2.length)return '';
+  return `<details class="card imas"><summary>Más datos</summary>${S2.map(s=>`<div class="ism">${esc(s.titulo)}</div>${s.filas.map(f=>`<div class="kv"><span>${esc(f.label)}</span>${esc(f.texto)}</div>`).join('')}`).join('')}</details>`;
 }
 
 /* ---------- Movimientos (editable) ---------- */
