@@ -110,6 +110,11 @@ button{cursor:pointer}
 #view.wide{max-width:1260px}
 .rb{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--tx);font-size:17px}
 .rb:hover{background:rgba(255,255,255,.09)}
+.rb.gira{animation:gira 1s linear infinite;color:var(--blue)}
+@keyframes gira{to{transform:rotate(360deg)}}
+.est{display:none;margin:14px 36px 0;max-width:1188px;padding:9px 14px;border-radius:12px;background:rgba(243,201,105,.12);color:#f3c969;font-size:13px}
+.est.on{display:block}
+.est .lnk{color:#f3c969;text-decoration:underline;background:none;border:0;font:inherit;cursor:pointer;padding:0}
 .chip{cursor:pointer}
 .tools{flex-wrap:wrap;overflow:visible;align-items:center}
 .tools input{width:280px;margin:0;flex:none}
@@ -214,6 +219,7 @@ circle.tap:hover{stroke-width:24}
   <aside id="side"></aside>
   <section id="main">
     <div id="top"><h1 id="ttl">Inicio</h1><div id="acts"></div><button class="rb" title="Actualizar (⌘R)" onclick="go(S.tab,true)">&#8635;</button></div>
+    <div id="est" class="est"></div>
     <main id="view"></main>
   </section>
 </div>
@@ -231,22 +237,180 @@ const corto=f=>{const p=f.split('-');return new Date(p[0],p[1]-1,p[2]).toLocaleD
 
 /* ---------- Conexión: todo por POST con la clave de EDICIÓN (guardada solo en esta Mac) ---------- */
 const CFG={get(k){try{return localStorage.getItem('billeteramac_'+k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem('billeteramac_'+k,v)}catch(e){}}};
-async function post(fn,args){
+/* ---------- Datos guardados en esta Mac y cambios sin conexión (Fase 8) ----------
+   Lecturas: se muestra al instante lo guardado (si es de la última huella de la planilla)
+   y el paquete se actualiza en segundo plano.
+   Escrituras: movimientos (nuevo, editar, borrar) y marcar pagado un vencimiento se pueden
+   hacer sin red: quedan en una cola en esta Mac y se mandan solos cuando vuelve internet.
+   Cada cambio lleva un id: si la red se corta después de guardar, no se duplica. */
+const DKEY='billeteramac_datos',CKEY='billeteramac_cola';
+const DATOS=(()=>{let o=null;try{o=JSON.parse(localStorage.getItem(DKEY)||'null')}catch(e){}return o&&o.d&&o.v?o:{ver:'',t:0,d:{},v:{}}})();
+const COLA=(()=>{let o=null;try{o=JSON.parse(localStorage.getItem(CKEY)||'null')}catch(e){}return o&&o.ops?o:{n:0,ops:[],err:[]}})();
+let guardarT=0;
+function guardarDatos(){clearTimeout(guardarT);guardarT=setTimeout(()=>{
+  try{localStorage.setItem(DKEY,JSON.stringify(DATOS))}
+  catch(e){Object.keys(DATOS.d).forEach(k=>{if(DATOS.v[k]!==DATOS.ver){delete DATOS.d[k];delete DATOS.v[k]}});try{localStorage.setItem(DKEY,JSON.stringify(DATOS))}catch(e2){}}
+},300)}
+function guardarCola(){try{localStorage.setItem(CKEY,JSON.stringify(COLA))}catch(e){}estadoCola()}
+const claveD=(fn,mes)=>fn+'|'+(mes||'');
+const nuevoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+const ESCRIBE={edMovGuardar:1,edMovBorrar:1,edVencPagado:1,edVencProximo:1,edVencGuardar:1,edVencNuevo:1,edVencBorrar:1,edTarjetaGuardar:1,edActivoGuardar:1,analisisIA:1};
+const ENCOLABLE={edMovGuardar:1,edMovBorrar:1,edVencPagado:1};
+const sinRedEd=()=>new Error('Sin conexión. Sin internet se pueden cargar, editar y borrar movimientos y marcar vencimientos como pagados; esto otro hay que hacerlo cuando vuelva la conexión.');
+async function enviar(fn,args){
   const url=CFG.get('url'),key=CFG.get('key');
   if(!url||!key){config();throw new Error('Falta configurar la conexión')}
   let r;
   try{r=await fetch(url,{method:'POST',body:JSON.stringify({key:key,fn:fn,args:args||{}}),headers:{'Content-Type':'text/plain;charset=utf-8'},cache:'no-store',redirect:'follow'})}
-  catch(e){throw new Error('Sin conexión con Apps Script. Revisá internet o la URL.')}
+  catch(e){const err=new Error('Sin conexión con Apps Script. Revisá internet o la URL.');err.red=true;throw err}
   let j;try{j=await r.json()}catch(e){throw new Error('Apps Script no devolvió datos. Revisá que AppEdit.gs esté en una versión nueva de la implementación.')}
   if(!j.ok){if(/clave/i.test(j.error||''))setTimeout(config,1500);throw new Error(j.error||'Error')}
   return j.data;
 }
+async function post(fn,args){
+  args=args||{};
+  if(ESCRIBE[fn]){
+    if(fn==='analisisIA'){const d=await enviar(fn,args);Object.keys(DATOS.v).forEach(x=>{if(/^analisisIA/.test(x))DATOS.v[x]=''});return d}
+    if(ENCOLABLE[fn]&&(COLA.ops.length||!navigator.onLine))return encolar(fn,args);
+    if(!navigator.onLine)throw sinRedEd();
+    if(COLA.ops.length){await vaciarCola();if(COLA.ops.length)throw sinRedEd()} // primero lo pendiente, en orden
+    const a=Object.assign({_id:nuevoId()},args);
+    try{const d=await enviar(fn,a);trasEscribir();return d}
+    catch(e){if(e.red&&ENCOLABLE[fn])return encolar(fn,a);if(e.red)throw sinRedEd();throw e}
+  }
+  const fresh=!!args.fresh,k=claveD(fn,args.mes);
+  if(!fresh&&k in DATOS.d&&DATOS.v[k]===DATOS.ver)return conCola(fn,DATOS.d[k]);
+  const ver=DATOS.ver;
+  try{
+    const d=await enviar(fn,args);
+    DATOS.d[k]=d;DATOS.v[k]=ver;if(!args.mes&&d&&d.mes){DATOS.d[claveD(fn,d.mes)]=d;DATOS.v[claveD(fn,d.mes)]=ver}
+    guardarDatos();return conCola(fn,d);
+  }catch(e){
+    if(e.red&&k in DATOS.d){estado('sinred');return conCola(fn,DATOS.d[k])}
+    if(e.red)e.message='Sin conexión y esta pantalla todavía no está guardada en esta Mac.';
+    throw e;
+  }
+}
+// Después de escribir: lo guardado queda viejo y se pide el paquete de nuevo en unos segundos
+let escrituras=0,syncT=0;
+function trasEscribir(){escrituras++;DATOS.ver='w'+Date.now();guardarDatos();clearTimeout(syncT);syncT=setTimeout(()=>sincronizar(true),4000)}
+
+/* --- Cola de cambios sin conexión --- */
+function agregarOp(fn,args){COLA.n++;const id=args._id||nuevoId();COLA.ops.push({n:COLA.n,fn:fn,args:Object.assign({},args,{_id:id}),t:Date.now()})}
+function encolar(fn,args){
+  const ops=COLA.ops;let r={};
+  if(fn==='edMovGuardar'){
+    const f=args.fila;
+    if(f<0){const op=ops.find(o=>o.n===-f);if(op)op.args.mov=args.mov}
+    else if(f){const op=ops.find(o=>o.fn==='edMovGuardar'&&o.args.fila===f);if(op)op.args.mov=args.mov;else agregarOp(fn,args)}
+    else agregarOp(fn,args);
+    r={f:args.mov.f};
+  }else if(fn==='edMovBorrar'){
+    const f=args.fila;
+    if(f<0){const i=ops.findIndex(o=>o.n===-f);if(i>=0)ops.splice(i,1)}
+    else{let firma=args.firma;const i=ops.findIndex(o=>o.fn==='edMovGuardar'&&o.args.fila===f);if(i>=0){firma=ops[i].args.firma;ops.splice(i,1)}agregarOp(fn,{fila:f,firma:firma,_id:args._id})}
+  }else if(fn==='edVencPagado'){
+    const i=ops.findIndex(o=>o.fn==='edVencPagado'&&o.args.fila===args.fila);
+    if(i>=0)ops.splice(i,1);else agregarOp(fn,args);
+    r={movs:0};
+  }
+  S.encolado=Date.now();guardarCola();
+  if(navigator.onLine)setTimeout(vaciarCola,300);
+  return r;
+}
+let vaciando=null;
+function vaciarCola(){
+  if(vaciando)return vaciando;
+  if(!COLA.ops.length||!CFG.get('url'))return Promise.resolve();
+  vaciando=(async()=>{
+    let alguno=false;
+    while(COLA.ops.length){
+      const op=COLA.ops[0];
+      try{await enviar(op.fn,op.args);alguno=true;COLA.ops.shift();
+        // Al borrar una fila, las de abajo suben una
+        if(op.fn==='edMovBorrar')COLA.ops.forEach(o=>{if(o.args.fila>op.args.fila&&/^edMov/.test(o.fn))o.args.fila--});
+      }catch(e){if(e.red)break;COLA.ops.shift();COLA.err.push(Object.assign({},op,{error:e.message}))}
+      guardarCola();
+    }
+    if(alguno){trasEscribir();toast(COLA.ops.length?'Se sincronizó una parte de los cambios':'Cambios sin conexión guardados en la planilla');redibujar()}
+    if(COLA.err.length)toast('Algunos cambios no se pudieron guardar. Mirá el aviso arriba.',true);
+  })().finally(()=>{vaciando=null;estadoCola()});
+  return vaciando;
+}
+// Lo que está en la cola se ve en las pantallas como si ya estuviera guardado
+function conCola(fn,d){
+  if(!COLA.ops.length||!d||(fn!=='edMovs'&&fn!=='edVencs'))return d;
+  d=JSON.parse(JSON.stringify(d));
+  if(fn==='edMovs'){
+    COLA.ops.forEach(op=>{
+      if(op.fn==='edMovGuardar'){
+        const mv=op.args.mov,fila=op.args.fila||-op.n;
+        d.items=d.items.filter(x=>x.fila!==fila);
+        if(String(mv.f).slice(0,7)===d.mes)d.items.push(Object.assign({},mv,{fila:fila,firma:op.args.firma||'',t:tipoDe(mv.cat),vc:mv.m/(mv.q||1),pend:true}));
+        const k=String(mv.f).slice(0,7);if(d.meses&&!d.meses.includes(k)){d.meses.push(k);d.meses.sort().reverse()}
+      }else if(op.fn==='edMovBorrar')d.items=d.items.filter(x=>x.fila!==op.args.fila);
+    });
+    d.items.sort((a,b)=>a.f<b.f?1:a.f>b.f?-1:(b.pend?1:0)-(a.pend?1:0)||b.fila-a.fila);
+  }else{
+    COLA.ops.forEach(op=>{if(op.fn!=='edVencPagado')return;const x=d.items.find(i=>i.fila===op.args.fila&&i.item===op.args.item);if(x){x.pagado=!!op.args.pagado;x.pend=true}});
+  }
+  return d;
+}
+const descOp=o=>o.fn==='edMovGuardar'?`${o.args.fila?'Editar':'Nuevo'}: ${o.args.mov.d} · ${money(o.args.mov.m,o.args.mov.mon)} · ${corto(o.args.mov.f)}`:o.fn==='edMovBorrar'?`Borrar el movimiento de la fila ${o.args.fila}`:`${o.args.item}: marcar ${o.args.pagado?'pagado':'pendiente'}`;
+function verErrores(){
+  if(!COLA.err.length){cerrar();return}
+  abrir(`<h2>Cambios que no se guardaron</h2><p class="info">Se hicieron sin conexión y al sincronizar la planilla los rechazó (por ejemplo porque esa fila cambió desde otro lado). Revisalos y volvé a cargarlos si hace falta.</p>${COLA.err.map((o,i)=>`<div class="card" style="background:#12161a;margin:0 0 8px"><div class="row" style="padding:0"><div class="g"><div>${esc(descOp(o))}</div><div class="sub neg">${esc(o.error)}</div></div><div class="r"><button class="btn" onclick="COLA.err.splice(${i},1);guardarCola();verErrores()">Descartar</button></div></div></div>`).join('')}<div class="btns"><button class="btn" onclick="COLA.err=[];guardarCola();cerrar()">Descartar todos</button><button class="btn pri" onclick="cerrar()">Cerrar</button></div>`);
+}
+// Paquete con todas las pantallas (incluye las editables)
+let sincr=null,ultSync=0;
+function sincronizar(fresh){
+  if(sincr)return sincr;
+  if(!CFG.get('url')||!CFG.get('key'))return Promise.resolve();
+  estado('cargando');
+  const esc0=escrituras;
+  sincr=(async()=>{
+    try{
+      if(COLA.ops.length){await vaciarCola();if(escrituras!==esc0){estado('ok');return}} // ya hay otro paquete en camino
+      const r=await enviar('paquete',Object.assign({ver:DATOS.ver},fresh?{fresh:true}:{}));
+      ultSync=Date.now();
+      if(escrituras!==esc0){estado('ok');return} // hubo un cambio mientras tanto: viene otro paquete
+      DATOS.t=ultSync;
+      if(!r.igual){DATOS.ver=r.ver;Object.keys(r.d||{}).forEach(k=>{DATOS.d[k]=r.d[k];DATOS.v[k]=r.ver});S.ia={};redibujar()}
+      guardarDatos();estado('ok');
+    }catch(e){estado(e.red?'sinred':'ok')}
+    finally{sincr=null;estadoCola()}
+  })();
+  return sincr;
+}
+function redibujar(){
+  const a=document.activeElement;
+  if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;
+  if($('#modal').classList.contains('on')||S.tab==='config'||S.iagen)return;
+  const y=window.scrollY;go(S.tab,false,true).then(()=>window.scrollTo(0,y));
+}
+let sinRed=false;
+function estado(e){
+  const b=document.querySelector('.rb');if(b)b.classList.toggle('gira',e==='cargando');
+  if(e==='sinred')sinRed=true;else if(e==='ok')sinRed=false;
+  estadoCola();
+}
+function estadoCola(){
+  const el=$('#est');if(!el)return;const p=[];
+  if(sinRed||!navigator.onLine){const t=DATOS.t?new Date(DATOS.t):null;p.push(`Sin conexión${t?' · datos del '+t.toLocaleDateString('es-AR',{day:'numeric',month:'short'})+' a las '+t.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):''}`)}
+  if(COLA.ops.length)p.push(`${COLA.ops.length} ${COLA.ops.length===1?'cambio':'cambios'} sin sincronizar`);
+  if(COLA.err.length)p.push(`<button class="lnk" onclick="verErrores()">${COLA.err.length} ${COLA.err.length===1?'cambio no se guardó':'cambios no se guardaron'} ›</button>`);
+  el.innerHTML=p.join(' · ');el.className=p.length?'est on':'est';
+}
+window.addEventListener('online',()=>{sinRed=false;estadoCola();sincronizar()});
+window.addEventListener('offline',()=>estado('sinred'));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-ultSync>60000)sincronizar()});
+setInterval(()=>{if(COLA.ops.length&&navigator.onLine)vaciarCola()},60000);
 // Pantallas de solo lectura (las mismas del iPhone)
 const API={App_inicio:['inicio',['fresh']],App_vencimientos:['vencimientos',['fresh']],App_cuotas:['cuotas',['fresh']],App_prestamo:['prestamo',['fresh']],App_activos:['activos',['fresh']],App_ipc:['ipc',['fresh']],App_super:['super',['fresh']],App_resumenAnual:['resumenAnual',['fresh']],App_salario:['salario',['fresh']]};
 function run(fn,...a){const m=API[fn],args={};m[1].forEach((p,i)=>{if(a[i])args[p]=a[i]});return post(m[0],args)}
 
 const S={cvista:'vig',cfin:null,ia:{},iames:'',iagen:false,iaerr:'',tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,ven:null,venc:null,cmes:'',L:null,ult:{},cat:'',volver:'',cuo:null};
-const SIDE=[['',[['inicio','Inicio'],['ia','Análisis del mes (IA)'],['movs','Movimientos',1],['venc','Vencimientos',1],['tarj','Tarjetas',1]]],
+const SIDE=[['',[['inicio','Inicio'],['ia','Análisis con IA'],['movs','Movimientos',1],['venc','Vencimientos',1],['tarj','Tarjetas',1]]],
  ['Más',[['cuotas','Cuotas'],['prest','Préstamo'],['activos','Activos',1],['ipc','Inflación'],['super','Súper'],['anual','Resumen Anual'],['consumos','Consumos por categoría'],['salario','Salario']]],
  ['',[['config','Configuración']]]];
 function nav(){
@@ -260,7 +424,7 @@ function config(){
   <div class="btns"><button class="btn pri" onclick="CFG.set('url',$('#cu').value.trim());CFG.set('key',$('#ck').value.trim());S.L=null;go('inicio',true)">Guardar y abrir</button></div></div>`;
 }
 const toastT={};
-function toast(t,bad){const e=$('#toast');e.textContent=t;e.className='on'+(bad?' bad':'');clearTimeout(toastT.x);toastT.x=setTimeout(()=>e.className='',bad?4500:2200)}
+function toast(t,bad){if(!bad&&Date.now()-(S.encolado||0)<1500)t+=' · sin conexión: se guarda en la planilla cuando vuelva internet';const e=$('#toast');e.textContent=t;e.className='on'+(bad?' bad':'');clearTimeout(toastT.x);toastT.x=setTimeout(()=>e.className='',bad?4500:2200)}
 
 // Monto en pesos (o en dólares si solo hay dólares)
 const ppal=o=>!o?'—':(o.ars||!o.usd?money(o.ars):money(o.usd,'USD'));
@@ -459,9 +623,10 @@ function vSalario(d){
 
 
 /* ---------- Navegación ---------- */
-async function go(tab,fresh){
+async function go(tab,fresh,quieto){
   if(tab==='config')return config();
-  S.tab=tab;nav();window.scrollTo(0,0);
+  S.tab=tab;nav();if(!quieto)window.scrollTo(0,0);
+  if(fresh)setTimeout(()=>sincronizar(),50);
   const v=$('#view');v.className=['ia','movs','venc','tarj','inicio','activos','super','cuotas','prest','anual','consumos','ipc','salario'].includes(tab)?'wide':'';$('#acts').innerHTML='';
   const T={inicio:['Inicio','App_inicio',vInicioMac],cuotas:['Cuotas','App_cuotas',vCuotas],prest:['Préstamo','App_prestamo',vPrestMac],
     activos:['Activos','App_activos',vActivos],ipc:['Inflación','App_ipc',vIpcMac],super:['Súper','App_super',vSuper],
@@ -496,10 +661,11 @@ async function go(tab,fresh){
       const [d,tj]=await Promise.all([run('App_inicio',!!fresh),post('edTarjetas').catch(()=>null)]);if(S.tab!=='inicio')return;
       S.tjIni=tj;v.innerHTML=vInicioMac(d);cargarIAIni(d.mes);
     }else if(tab==='ia'){
-      $('#ttl').textContent='Análisis del mes';if(!S.iames)S.iames=hoyK();
+      $('#ttl').textContent='Análisis con IA';if(!S.iames)S.iames=hoyK();
       if(S.iagen){v.innerHTML=vIA();return}
       v.innerHTML=cargando;
-      if(fresh||!S.ia[S.iames])S.ia[S.iames]=await post('analisisIAGuardado',{mes:S.iames});
+      const r=await Promise.all([fresh||!S.ia[S.iames]?post('analisisIAGuardado',{mes:S.iames}):S.ia[S.iames],post('analisisIAHistorial').catch(()=>[])]);
+      S.ia[S.iames]=r[0];S.iahist=r[1];
       if(S.tab==='ia')v.innerHTML=vIA();
     }else if(tab==='tarj'){
       $('#ttl').textContent='Tarjetas';v.innerHTML=cargando;
@@ -525,7 +691,7 @@ async function go(tab,fresh){
       const d=await run(P[1],!!fresh);if(S.tab!==tab)return;
       v.innerHTML=P[2](d);
     }
-  }catch(e){falla(e)}
+  }catch(e){if(!quieto)falla(e)}
 }
 
 /* ---------- Inicio para pantalla grande ---------- */
@@ -598,7 +764,7 @@ function listaEd(){
   it.forEach(x=>{
     if(x.f!==dia){dia=x.f;h+=`<tr class="dia"><td colspan="6">${esc(x.f?diaTxt(x.f):'Sin fecha')}</td></tr>`}
     const ing=x.t==='Ingreso',otro=!ing&&x.t!=='Gasto';
-    h+=`<tr class="it" onclick="formMov(${x.fila})"><td class="ds">${esc(x.d)}${x.ex?'<span class="tag">Excluido</span>':''}</td><td><span class="cdot" style="background:${colCat(x.cat)}"></span>${esc(x.cat||'Sin categoría')}${otro&&x.t?`<span class="tag">${esc(x.t)}</span>`:''}</td><td>${esc(x.c)}</td><td class="r">${x.q>1?`${x.q} × ${money(x.vc,x.mon)}`:'<span class="sub">—</span>'}</td><td class="r ${ing?'pos':otro?'neu':''}">${ing?'+':''}${money(x.m,x.mon)}</td><td class="ac"><button onclick="event.stopPropagation();formMov(${x.fila})">Editar</button><button class="x" onclick="event.stopPropagation();borrarMov(${x.fila})">Borrar</button></td></tr>`;
+    h+=`<tr class="it" onclick="formMov(${x.fila})"><td class="ds">${esc(x.d)}${x.ex?'<span class="tag">Excluido</span>':''}${x.pend?'<span class="tag blue">Sin sincronizar</span>':''}</td><td><span class="cdot" style="background:${colCat(x.cat)}"></span>${esc(x.cat||'Sin categoría')}${otro&&x.t?`<span class="tag">${esc(x.t)}</span>`:''}</td><td>${esc(x.c)}</td><td class="r">${x.q>1?`${x.q} × ${money(x.vc,x.mon)}`:'<span class="sub">—</span>'}</td><td class="r ${ing?'pos':otro?'neu':''}">${ing?'+':''}${money(x.m,x.mon)}</td><td class="ac"><button onclick="event.stopPropagation();formMov(${x.fila})">Editar</button><button class="x" onclick="event.stopPropagation();borrarMov(${x.fila})">Borrar</button></td></tr>`;
   });
   $('#lista').innerHTML=h+'</tbody></table></div>';
 }
@@ -682,7 +848,7 @@ function vVencEd(){
   const d=S.ven,pend=d.items.filter(x=>!x.pagado),pag=d.items.filter(x=>x.pagado);
   const tot=pend.reduce((a,x)=>({ars:a.ars+x.ars,usd:a.usd+x.usd}),{ars:0,usd:0});
   let h=`<div class="hero" style="text-align:left;margin:0 0 20px"><small>Pendiente de pago</small><b>${money(tot.ars)}</b>${tot.usd?`<div class="usd">${money(tot.usd,'USD')}</div>`:''}</div>`;
-  const tabla=(t,items)=>`<div class="tcard"><h2>${t} (${items.length})</h2><table class="tb" style="table-layout:fixed"><colgroup><col style="width:90px"><col><col style="width:20%"><col style="width:140px"><col style="width:120px"><col style="width:90px"><col style="width:180px"></colgroup><thead><tr><th>Vence</th><th>Ítem</th><th>Categoría</th><th class="r">Pesos</th><th class="r">Dólares</th><th>Pagado</th><th></th></tr></thead><tbody>${items.map(filaV).join('')}</tbody></table></div>`;
+  const tabla=(t,items)=>`<div class="tcard"><h2>${t} (${items.length})</h2><table class="tb" style="table-layout:fixed"><colgroup><col style="width:90px"><col><col style="width:20%"><col style="width:140px"><col style="width:120px"><col style="width:90px"><col style="width:270px"></colgroup><thead><tr><th>Vence</th><th>Ítem</th><th>Categoría</th><th class="r">Pesos</th><th class="r">Dólares</th><th>Pagado</th><th></th></tr></thead><tbody>${items.map(filaV).join('')}</tbody></table></div>`;
   h+=pend.length?tabla('Pendientes',pend):'<div class="empty"><b>Todo pago</b>No hay vencimientos pendientes.</div>';
   if(pag.length)h+=tabla('Pagados',pag);
   h+='<p class="sub">Las tarjetas y el préstamo toman la fecha y el monto de sus pestañas, por eso solo se marcan como pagados o se borran.</p>';
@@ -692,14 +858,19 @@ function filaV(x){
   const late=!x.pagado&&x.dias!=null&&x.dias<0,soon=!x.pagado&&x.dias!=null&&x.dias>=0&&x.dias<=3;
   const tag=late?'<span class="tag red">Vencido</span>':soon?`<span class="tag blue">${enDias(x.dias)}</span>`:'';
   const edit=x.ed.f||x.ed.ars||x.ed.usd;
-  return `<tr class="it" onclick="formVenc(${x.fila})"><td>${x.f?esc(corto(x.f)):'—'}</td><td>${esc(x.item)}${tag}</td><td class="sub">${esc(x.cat)}</td><td class="r">${x.ars?money(x.ars):'<span class="sub">—</span>'}</td><td class="r">${x.usd?money(x.usd,'USD'):'<span class="sub">—</span>'}</td>
+  return `<tr class="it" onclick="formVenc(${x.fila})"><td>${x.f?esc(corto(x.f)):'—'}</td><td>${esc(x.item)}${tag}${x.pend?'<span class="tag blue">Sin sincronizar</span>':''}</td><td class="sub">${esc(x.cat)}</td><td class="r">${x.ars?money(x.ars):'<span class="sub">—</span>'}</td><td class="r">${x.usd?money(x.usd,'USD'):'<span class="sub">—</span>'}</td>
   <td><button class="sw ${x.pagado?'on':''}" title="${x.pagado?'Marcar pendiente':'Marcar pagado'}" onclick="event.stopPropagation();pagado(${x.fila},this)"></button></td>
-  <td class="ac">${edit?`<button onclick="event.stopPropagation();formVenc(${x.fila})">Editar</button>`:'<span class="lock">automático</span>'}<button class="x" onclick="event.stopPropagation();borrarVenc(${x.fila})">Borrar</button></td></tr>`;
+  <td class="ac">${x.pagado&&x.ed.f?`<button title="Lo deja pendiente con fecha un mes después; el pago de este mes queda en Movimientos" onclick="event.stopPropagation();proximoVenc(${x.fila},this)">Mes siguiente</button>`:''}${edit?`<button onclick="event.stopPropagation();formVenc(${x.fila})">Editar</button>`:'<span class="lock">automático</span>'}<button class="x" onclick="event.stopPropagation();borrarVenc(${x.fila})">Borrar</button></td></tr>`;
+}
+async function proximoVenc(fila,btn){
+  const x=S.ven.items.find(i=>i.fila===fila);if(!x)return;btn.disabled=true;
+  try{const r=await post('edVencProximo',{fila:fila,item:x.item});S.ven=await post('edVencs');if(S.tab==='venc')$('#view').innerHTML=vVencEd();toast(`${x.item}: pasó al ${corto(r.f)}. Ajustá el monto con Editar si cambió`);setTimeout(()=>formVenc(fila),300)}
+  catch(e){btn.disabled=false;toast(e.message,true)}
 }
 async function pagado(fila,btn){
   const x=S.ven.items.find(i=>i.fila===fila);if(!x)return;
   btn.disabled=true;btn.classList.toggle('on',!x.pagado);
-  try{await post('edVencPagado',{fila:fila,item:x.item,pagado:!x.pagado});toast(x.pagado?`${x.item}: pendiente`:`${x.item}: pagado`);S.ven=await post('edVencs');if(S.tab==='venc')$('#view').innerHTML=vVencEd()}
+  try{const r=await post('edVencPagado',{fila:fila,item:x.item,pagado:!x.pagado});toast(x.pagado?`${x.item}: pendiente · el pago anterior queda en Movimientos`:`${x.item}: pagado${r.movs?' · se cargó en Movimientos (Caja Ahorro)':''}`);S.ven=await post('edVencs');if(S.tab==='venc')$('#view').innerHTML=vVencEd()}
   catch(e){btn.disabled=false;btn.classList.toggle('on',x.pagado);toast(e.message,true)}
 }
 function formVenc(fila){
@@ -953,15 +1124,21 @@ const negrita=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
 const fechaGen=g=>{if(!g)return '';const p=g.split('T');return corto(p[0])+' '+(p[1]||'')};
 const iaLista=(arr,cls)=>(arr||[]).map(t=>`<div class="an ${cls||''}"><i></i><div>${negrita(t)}</div></div>`).join('');
 const iaRec=r=>`<div class="an rec"><i></i><div><b>${esc(r.titulo||'')}.</b> ${negrita(r.detalle||'')}${r.ahorro_mensual>0?`<div><span class="tag blue" style="margin:6px 0 0">Ahorro ≈ ${money(r.ahorro_mensual)} por mes</span></div>`:''}</div></div>`;
+const perTxt=k=>k.length===4?'Año '+k:mesTxt(k);
+const aniosIA=()=>{const y=+hoyK().slice(0,4);return [String(y),String(y-1)].filter(a=>+a>=2026)};
 const mesesIA=()=>{const out=[];let p=hoyK().split('-').map(Number),y=p[0],m=p[1];for(let i=0;i<12;i++){out.push(y+'-'+String(m).padStart(2,'0'));m--;if(!m){m=12;y--}}return out};
 // Inicio: solo lee el análisis guardado (no llama a la IA)
 async function cargarIAIni(mes){
   if(!$('#analisis'))return;
-  try{const a=S.ia[mes]||await IA_GET('analisisIAGuardado',mes);S.ia[mes]=a;const box=$('#analisis');if(box)box.innerHTML=vIAIni(a)}catch(e){}
+  try{
+    let a=S.ia[mes]||await IA_GET('analisisIAGuardado',mes);S.ia[mes]=a;
+    // A principio de mes todavía no hay análisis: se muestra el del mes que terminó
+    if(a.vacio){const p=mes.split('-').map(Number),ant=p[1]===1?(p[0]-1)+'-12':p[0]+'-'+String(p[1]-1).padStart(2,'0');const b=S.ia[ant]||await IA_GET('analisisIAGuardado',ant);S.ia[ant]=b;if(!b.vacio)a=b}
+    const box=$('#analisis');if(box)box.innerHTML=vIAIni(a)}catch(e){}
 }
 function vIAIni(a){
   if(a.vacio)return `<div class="card tap" onclick="S.iames='${a.mes}';go('ia')"><h2>Análisis del mes con IA</h2><p class="sub">Todavía no lo generaste para este mes. Entrá para armarlo: qué pasó con tus ingresos y gastos, qué podés mejorar y cómo les fue a tus activos contra la inflación ›</p></div>`;
-  return `<div class="card"><h2>Análisis del mes<button class="lnk" onclick="S.iames='${a.mes}';go('ia')">Ver completo ›</button></h2><p class="ia-tit">${negrita(a.titular||'')}</p>${iaLista((a.alertas||[]).slice(0,1),'alerta')}${(a.recomendaciones||[]).slice(0,2).map(iaRec).join('')}<p class="sub" style="margin-top:8px">Generado el ${esc(fechaGen(a.generado))}</p></div>`;
+  return `<div class="card"><h2>Análisis de ${esc(perTxt(a.mes).split(' ')[0].toLowerCase())}<button class="lnk" onclick="S.iames='${a.mes}';go('ia')">Ver completo ›</button></h2><p class="ia-tit">${negrita(a.titular||'')}</p>${iaLista((a.alertas||[]).slice(0,1),'alerta')}${(a.recomendaciones||[]).slice(0,2).map(iaRec).join('')}<p class="sub" style="margin-top:8px">Generado el ${esc(fechaGen(a.generado))}</p></div>`;
 }
 async function generarIA(){
   const mes=S.iames;S.iagen=true;S.iaerr='';$('#view').innerHTML=vIA();
@@ -969,32 +1146,45 @@ async function generarIA(){
   S.iagen=false;if(S.tab==='ia'&&S.iames===mes)$('#view').innerHTML=vIA();
 }
 function iaMovs(a){
-  const mv=a.movimientos||{},recs=a.recomendaciones||[],aho=recs.reduce((s,r)=>s+(r.ahorro_mensual>0?r.ahorro_mensual:0),0);
+  const mv=a.movimientos||{};
   let h=`<div class="card"><h2>Movimientos del mes</h2><p class="ia-txt">${negrita(mv.resumen||'')}</p></div>`;
   if((mv.ingresos||[]).length)h+=`<div class="card"><h2>Ingresos</h2>${iaLista(mv.ingresos,'bien')}</div>`;
   if((mv.egresos||[]).length)h+=`<div class="card"><h2>Egresos</h2>${iaLista(mv.egresos,'sube')}</div>`;
-  if(recs.length)h+=`<div class="card"><h2>Qué podés mejorar</h2>${recs.map(iaRec).join('')}${aho?`<div class="kv" style="margin-top:6px"><span>Si aplicás todo</span><b class="pos">≈ ${money(aho)} por mes</b></div>`:''}</div>`;
-  return h;
+  return h+iaRecs(a.recomendaciones||[],'Qué podés mejorar');
 }
 function iaActivos(a){
   const ac=a.activos||{};
-  let h=`<div class="card"><h2>Activos en el mes</h2><p class="ia-txt">${negrita(ac.resumen||'')}</p>${ac.vs_inflacion?`<div class="ia-vs"><small>Contra la inflación</small>${negrita(ac.vs_inflacion)}</div>`:''}</div>`;
+  let h=`<div class="card"><h2>Activos en el ${a.tipo==='anual'?'año':'mes'}</h2><p class="ia-txt">${negrita(ac.resumen||'')}</p>${ac.vs_inflacion?`<div class="ia-vs"><small>Contra la inflación</small>${negrita(ac.vs_inflacion)}</div>`:''}</div>`;
   if((ac.puntos||[]).length)h+=`<div class="card"><h2>Cómo le fue a cada uno</h2>${iaLista(ac.puntos)}</div>`;
   if((ac.sugerencias||[]).length)h+=`<div class="card"><h2>Sugerencias</h2>${iaLista(ac.sugerencias,'rec')}</div>`;
   return h;
 }
 const iaPie=a=>`<p class="sub" style="text-align:center;margin:6px 0 14px">Generado el ${esc(fechaGen(a.generado))} con IA (Gemini). Puede equivocarse: revisá los números antes de decidir.<br><button class="chip" style="margin-top:10px" onclick="generarIA()">Actualizar análisis</button></p>`;
-const iaVacio=()=>`<div class="card"><h2>Análisis con IA</h2><p class="sub" style="margin-bottom:12px">Gemini lee los movimientos del mes (y de los 3 anteriores), las cuotas, los activos y la inflación. Te devuelve qué cambió y por qué, qué podés mejorar con un ahorro estimado y cómo les fue a tus inversiones contra el IPC.</p><button class="chip on" style="width:100%" onclick="generarIA()">Generar análisis</button></div>`;
-const iaSel=mes=>`<div class="tools"><select onchange="S.iames=this.value;S.iaerr='';go('ia')">${mesesIA().map(k=>`<option value="${k}" ${k===mes?'selected':''}>${esc(mesTxt(k))}</option>`).join('')}</select></div>`;
+const iaVacio=mes=>mes&&mes.length===4?`<div class="card"><h2>Balance anual con IA</h2><p class="sub" style="margin-bottom:12px">Gemini lee todo el año: Resumen Anual, los gastos principales de cada mes, los análisis mensuales guardados, los activos y la inflación acumulada. Te devuelve la evolución, los hábitos, la comparación interanual, cómo le fue a la cartera contra el IPC y objetivos para el año próximo.</p><button class="chip on" style="width:100%" onclick="generarIA()">Generar balance anual</button></div>`:`<div class="card"><h2>Análisis con IA</h2><p class="sub" style="margin-bottom:12px">Gemini lee los movimientos del mes (y de los 3 anteriores), las cuotas, los activos y la inflación. Te devuelve qué cambió y por qué, qué podés mejorar con un ahorro estimado y cómo les fue a tus inversiones contra el IPC.</p><button class="chip on" style="width:100%" onclick="generarIA()">Generar análisis</button></div>`;
+const iaSel=mes=>`<div class="tools"><select onchange="S.iames=this.value;S.iaerr='';go('ia')"><optgroup label="Mensual">${mesesIA().map(k=>`<option value="${k}" ${k===mes?'selected':''}>${esc(mesTxt(k))}</option>`).join('')}</optgroup><optgroup label="Anual">${aniosIA().map(k=>`<option value="${k}" ${k===mes?'selected':''}>Año ${k}</option>`).join('')}</optgroup></select></div>`;
+// Registro de todos los análisis guardados (pestaña "Registro IA" de la planilla)
+const iaHist=()=>{const L=S.iahist||[];if(!L.length)return '';
+  return `<div class="card"><h2>Registro de análisis</h2><p class="nota">Quedan guardados en la pestaña "Registro IA" de la planilla. Tocá uno para verlo.</p>${L.map(x=>`<div class="row tap" onclick="S.iames='${esc(x.p)}';S.iaerr='';go('ia')" style="${x.p===S.iames?'opacity:.55':''}"><div class="g"><div>${esc(perTxt(x.p))}${x.tipo==='Anual'?'<span class="tag blue">Anual</span>':''}</div><div class="sub" style="white-space:normal">${esc(String(x.titular||'').replace(/\*\*/g,''))}</div></div>${x.ahorro?`<div class="r sub">≈ ${money(x.ahorro)}/mes</div>`:''}</div>`).join('')}</div>`};
+const iaRecs=(recs,tit)=>{const aho=recs.reduce((s,r)=>s+(r.ahorro_mensual>0?r.ahorro_mensual:0),0);return recs.length?`<div class="card"><h2>${tit}</h2>${recs.map(iaRec).join('')}${aho?`<div class="kv" style="margin-top:6px"><span>Si aplicás todo</span><b class="pos">≈ ${money(aho)} por mes</b></div>`:''}</div>`:''};
+// Análisis anual: resumen, evolución, hábitos, interanual, recomendaciones y objetivos
+function iaAnual(a){
+  let h=`<div class="card"><h2>El año</h2><p class="ia-txt">${negrita(a.resumen||'')}</p></div>`;
+  if((a.evolucion||[]).length)h+=`<div class="card"><h2>Evolución</h2>${iaLista(a.evolucion)}</div>`;
+  if((a.categorias||[]).length)h+=`<div class="card"><h2>Categorías y hábitos</h2>${iaLista(a.categorias,'sube')}</div>`;
+  if(a.interanual)h+=`<div class="card"><h2>Interanual</h2><p class="ia-txt">${negrita(a.interanual)}</p></div>`;
+  h+=iaRecs(a.recomendaciones||[],'Qué mejorar el año próximo');
+  if((a.objetivos||[]).length)h+=`<div class="card"><h2>Objetivos</h2>${iaLista(a.objetivos,'rec')}</div>`;
+  return h;
+}
 const IA_GET=(fn,mes)=>post(fn,{mes:mes});
 function vIA(){
   const mes=S.iames,a=S.ia[mes];
   let h=iaSel(mes);
   if(S.iaerr)h+=`<div class="card"><p class="neg">${esc(S.iaerr)}</p></div>`;
-  if(S.iagen)return h+`<div class="empty"><b>Analizando ${esc(mesTxt(mes).toLowerCase())}…</b>La IA está leyendo tus movimientos y activos. Puede tardar hasta un minuto.</div>`;
-  if(!a||a.vacio)return h+`<div style="max-width:640px">${iaVacio()}</div>`;
+  if(S.iagen)return h+`<div class="empty"><b>Analizando ${esc(perTxt(mes).toLowerCase())}…</b>La IA está leyendo tus movimientos y activos. Puede tardar hasta un minuto.</div>`;
+  if(!a||a.vacio)return h+dash(iaVacio(mes),iaHist(),'minmax(0,1.3fr) minmax(0,1fr)');
   h+=`<div class="card"><p class="ia-tit">${negrita(a.titular||'')}</p>${iaLista(a.alertas,'alerta')}</div>`;
-  return h+dash(iaMovs(a),iaActivos(a),'minmax(0,1.3fr) minmax(0,1fr)')+iaPie(a);
+  return h+dash(mes.length===4?iaAnual(a):iaMovs(a),iaActivos(a)+iaHist(),'minmax(0,1.3fr) minmax(0,1fr)')+iaPie(a);
 }
 
 /* Préstamo */
@@ -1086,7 +1276,9 @@ document.addEventListener('keydown',e=>{
   if(!enForm&&!$('#modal').classList.contains('on')&&(S.tab==='movs'||S.tab==='venc')&&(e.key==='n'||e.key==='N')&&!e.metaKey&&!e.ctrlKey){e.preventDefault();S.tab==='movs'?formMov():formVencNuevo()}
 });
 
-nav();if(CFG.get('url')&&CFG.get('key'))go('inicio');else config();
+nav();estadoCola();
+if(CFG.get('url')&&CFG.get('key')){go('inicio');sincronizar();if(!navigator.onLine)estado('sinred')}else config();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>

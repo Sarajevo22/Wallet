@@ -23,6 +23,10 @@ body{background:linear-gradient(#27343e 0,var(--bg) 360px) no-repeat var(--bg);m
 header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
 h1{font-size:15px;font-weight:600;color:var(--mu)}
 .rb{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--tx);font-size:18px}
+.rb.gira{animation:gira 1s linear infinite;color:var(--blue)}
+@keyframes gira{to{transform:rotate(360deg)}}
+.est{display:none;margin:-8px 0 14px;padding:8px 12px;border-radius:14px;background:rgba(243,201,105,.12);color:#f3c969;font-size:13px;text-align:center}
+.est.on{display:block}
 .hero{text-align:center;margin:10px 0 22px}
 .hero small{color:var(--mu);font-size:15px}
 .hero b{display:block;font-size:46px;font-weight:700;letter-spacing:-1px;margin-top:2px}
@@ -129,7 +133,7 @@ details[open] summary{margin-bottom:8px}
 </head>
 <body>
 <div id="app">
-  <header><h1 id="ttl">Inicio</h1><button class="rb" aria-label="Actualizar" onclick="go(S.tab,true)">&#8635;</button></header>
+  <header><h1 id="ttl">Inicio</h1><button class="rb" aria-label="Actualizar" onclick="go(S.tab,true)">&#8635;</button></header><div id="est" class="est"></div>
   <main id="view"></main>
 </div>
 <nav id="nav"></nav>
@@ -146,18 +150,90 @@ const corto=f=>{const p=f.split('-');return new Date(p[0],p[1]-1,p[2]).toLocaleD
 /* ---------- Conexión con Apps Script (URL + clave guardadas en este iPhone) ---------- */
 const CFG={get(k){try{return localStorage.getItem('billetera_'+k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem('billetera_'+k,v)}catch(e){}}};
 // Nombre de la función de Apps Script -> [fn de la API, parámetros]
-const API={App_inicio:['inicio',['fresh']],App_movimientos:['movimientos',['mes','fresh']],App_vencimientos:['vencimientos',['fresh']],App_cuotas:['cuotas',['fresh']],App_prestamo:['prestamo',['fresh']],App_activos:['activos',['fresh']],App_ipc:['ipc',['fresh']],App_super:['super',['fresh']],App_resumenAnual:['resumenAnual',['fresh']],App_salario:['salario',['fresh']],App_cuotasMes:['cuotasMes',['mes','fresh']],App_cuotasPorMes:['cuotasPorMes',['fresh']],App_superMes:['superMes',['fresh']],App_cuotasFin:['cuotasFin',['fresh']],App_analisisIA:['analisisIA',['mes']],App_analisisIAGuardado:['analisisIAGuardado',['mes']]};
-async function run(fn,...a){
+const API={App_inicio:['inicio',['fresh']],App_movimientos:['movimientos',['mes','fresh']],App_vencimientos:['vencimientos',['fresh']],App_cuotas:['cuotas',['fresh']],App_prestamo:['prestamo',['fresh']],App_activos:['activos',['fresh']],App_ipc:['ipc',['fresh']],App_super:['super',['fresh']],App_resumenAnual:['resumenAnual',['fresh']],App_salario:['salario',['fresh']],App_cuotasMes:['cuotasMes',['mes','fresh']],App_cuotasPorMes:['cuotasPorMes',['fresh']],App_superMes:['superMes',['fresh']],App_cuotasFin:['cuotasFin',['fresh']],App_analisisIA:['analisisIA',['mes']],App_analisisIAGuardado:['analisisIAGuardado',['mes']],App_analisisIAHistorial:['analisisIAHistorial',[]]};
+/* ---------- Datos guardados en el iPhone (Fase 8) ----------
+   Cada pantalla se guarda con la huella de la planilla con la que se bajó.
+   Al abrir se muestra lo guardado al instante y se pide el paquete en segundo plano:
+   si la planilla no cambió, Apps Script solo contesta "igual". */
+const DKEY='billetera_datos';
+const DATOS=(()=>{let o=null;try{o=JSON.parse(localStorage.getItem(DKEY)||'null')}catch(e){}return o&&o.d&&o.v?o:{ver:'',t:0,d:{},v:{}}})();
+let guardarT=0;
+function guardarDatos(){clearTimeout(guardarT);guardarT=setTimeout(()=>{
+  try{localStorage.setItem(DKEY,JSON.stringify(DATOS))}
+  catch(e){// sin lugar: quedan solo las pantallas de la última huella
+    Object.keys(DATOS.d).forEach(k=>{if(DATOS.v[k]!==DATOS.ver){delete DATOS.d[k];delete DATOS.v[k]}});
+    try{localStorage.setItem(DKEY,JSON.stringify(DATOS))}catch(e2){}}
+},300)}
+const claveD=(fn,mes)=>fn+'|'+(mes||'');
+const NO_GUARDAR={analisisIA:1};
+async function pedir(params){
   const url=CFG.get('url'),key=CFG.get('key');
   if(!url||!key){config();throw new Error('Falta configurar la conexión')}
-  const m=API[fn],q=new URLSearchParams({fn:m[0],key:key});
-  m[1].forEach((p,i)=>{if(p==='fresh'){if(a[i])q.set('fresh','1')}else if(a[i])q.set(p,a[i])});
+  const q=new URLSearchParams(Object.assign({key:key},params));
   let r;
-  try{r=await fetch(url+(url.includes('?')?'&':'?')+q.toString(),{cache:'no-store'})}catch(e){throw new Error('Sin conexión con Apps Script. Revisá internet o la URL.')}
+  try{r=await fetch(url+(url.includes('?')?'&':'?')+q.toString(),{cache:'no-store'})}
+  catch(e){const err=new Error('Sin conexión con Apps Script. Revisá internet o la URL.');err.red=true;throw err}
   let j;try{j=await r.json()}catch(e){throw new Error('Apps Script no devolvió datos. Revisá que el acceso sea "Cualquier persona".')}
   if(!j.ok){if(/clave/i.test(j.error||''))setTimeout(config,1500);throw new Error(j.error||'Error')}
   return j.data;
 }
+async function run(fn,...a){
+  const m=API[fn],params={fn:m[0]};let fresh=false,mes='';
+  m[1].forEach((p,i)=>{if(p==='fresh')fresh=!!a[i];else if(a[i]){params[p]=a[i];if(p==='mes')mes=a[i]}});
+  if(fresh)params.fresh='1';
+  const k=claveD(m[0],mes),guardar=!NO_GUARDAR[m[0]];
+  // Lo guardado alcanza si es de la última huella conocida
+  if(guardar&&!fresh&&k in DATOS.d&&DATOS.v[k]===DATOS.ver)return DATOS.d[k];
+  try{
+    const d=await pedir(params);
+    if(guardar){DATOS.d[k]=d;DATOS.v[k]=DATOS.ver;if(!mes&&d&&d.mes){DATOS.d[claveD(m[0],d.mes)]=d;DATOS.v[claveD(m[0],d.mes)]=DATOS.ver}guardarDatos()}
+    else Object.keys(DATOS.v).forEach(x=>{if(/^analisisIA/.test(x))DATOS.v[x]=''}); // se generó un análisis nuevo
+    return d;
+  }catch(e){
+    if(e.red&&guardar&&k in DATOS.d){estado('sinred');return DATOS.d[k]}
+    if(e.red)e.message='Sin conexión y esta pantalla todavía no está guardada en el iPhone.';
+    throw e;
+  }
+}
+// Paquete con todas las pantallas. Si cambió algo, redibuja la pantalla actual sin moverla.
+let sincr=null,ultSync=0;
+function sincronizar(fresh){
+  if(sincr)return sincr;
+  if(!CFG.get('url')||!CFG.get('key'))return Promise.resolve();
+  estado('cargando');
+  sincr=(async()=>{
+    try{
+      const r=await pedir(Object.assign({fn:'paquete',ver:DATOS.ver},fresh?{fresh:'1'}:{}));
+      ultSync=Date.now();DATOS.t=ultSync;
+      if(!r.igual){
+        DATOS.ver=r.ver;
+        Object.keys(r.d||{}).forEach(k=>{DATOS.d[k]=r.d[k];DATOS.v[k]=r.ver});
+        S.ia={}; // el análisis guardado puede haber cambiado
+        redibujar();
+      }
+      guardarDatos();estado('ok');
+    }catch(e){estado(e.red?'sinred':'ok')}
+    finally{sincr=null}
+  })();
+  return sincr;
+}
+function redibujar(){
+  const a=document.activeElement;
+  if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return; // no cortar lo que se está escribiendo
+  if(['x','config'].includes(S.tab)||S.iagen)return;
+  const y=window.scrollY;go(S.tab,false,true).then(()=>window.scrollTo(0,y));
+}
+// Estado: girando mientras actualiza, aviso si no hay red con la hora de los datos
+function estado(e){
+  const b=document.querySelector('.rb');if(b)b.classList.toggle('gira',e==='cargando');
+  const el=$('#est');if(!el)return;
+  if(e==='sinred'){const t=DATOS.t?new Date(DATOS.t):null;
+    el.innerHTML=`Sin conexión${t?' · datos del '+t.toLocaleDateString('es-AR',{day:'numeric',month:'short'})+' a las '+t.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):''}`;el.className='est on'}
+  else if(e==='ok')el.className='est';
+}
+window.addEventListener('online',()=>sincronizar());
+window.addEventListener('offline',()=>estado('sinred'));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-ultSync>60000)sincronizar()});
 function config(){
   S.tab='x';nav();$('#ttl').textContent='Configuración';
   $('#view').innerHTML=`<div class="card"><h2>Conexión</h2><p class="sub" style="margin-bottom:12px">Pegá la URL de la implementación de Apps Script (termina en /exec) y la clave que generó App_crearClave. Quedan guardadas solo en este iPhone.</p><input id="cu" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(CFG.get('url'))}" autocapitalize="off" autocorrect="off" style="background:#12161a"><input id="ck" type="password" placeholder="Clave" value="${esc(CFG.get('key'))}" autocapitalize="off" autocorrect="off" style="margin-top:6px;background:#12161a"><button class="chip on" style="width:100%;margin-top:10px" onclick="CFG.set('url',$('#cu').value.trim());CFG.set('key',$('#ck').value.trim());go('inicio',true)">Guardar y abrir</button></div>`;
@@ -178,7 +254,7 @@ const IC={
  mas:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.2"/>'};
 const TABS=[['inicio','Inicio'],['movs','Movimientos'],['venc','Vencimientos'],['activos','Activos'],['mas','Más']];
 // [texto, pestaña] o [texto, número de fase si todavía no existe]
-const MENU=[['Análisis del mes (IA)','ia'],['Tarjetas','tarj'],['Cuotas','cuotas'],['Préstamo','prest'],['Súper','super'],['Resumen Anual','anual'],['Consumos por categoría','consumos'],['Salario','salario'],['Inflación','ipc'],['Configuración','config']];
+const MENU=[['Análisis con IA','ia'],['Tarjetas','tarj'],['Cuotas','cuotas'],['Préstamo','prest'],['Súper','super'],['Resumen Anual','anual'],['Consumos por categoría','consumos'],['Salario','salario'],['Inflación','ipc'],['Configuración','config']];
 const S={tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,venc:null,cmes:'',cat:'',volver:'',cuo:null,dia:'',smk:'',ssub:'',sup:null,smes:null,an:null,ames:'',sal:null,sali:-1,cq:null,cpm:null,cuom:'',cvista:'vig',cfin:null,ia:{},iames:'',iavista:'mov',iagen:false,iaerr:''};
 // Días hasta una fecha en palabras
 const enDias=n=>n===0?'Hoy':n===1?'Mañana':n===-1?'Ayer':n<0?`Hace ${-n} días`:`En ${n} días`;
@@ -201,9 +277,10 @@ function fase(nombre,n){
 const cargando='<div class="empty">Cargando…</div>';
 function falla(e){$('#view').innerHTML=`<div class="empty"><b>No se pudo cargar</b>${esc(e&&e.message||e)}<br><br><button class="chip on" onclick="go(S.tab,true)">Reintentar</button></div>`}
 
-async function go(tab,fresh){
-  S.tab=tab;nav();window.scrollTo(0,0);
+async function go(tab,fresh,quieto){
+  S.tab=tab;nav();if(!quieto)window.scrollTo(0,0);
   const v=$('#view');
+  if(fresh)setTimeout(()=>sincronizar(),50);
   try{
     if(tab==='inicio'){
       $('#ttl').textContent='Inicio';v.innerHTML=cargando;
@@ -229,10 +306,11 @@ async function go(tab,fresh){
       S.cq=r[0];S.cpm=r[1];if(!S.cpm.meses.find(m=>m.k===S.cuom))S.cuom=(S.cpm.meses[0]||{}).k||'';
       v.innerHTML=vCuotas(S.cq);
     }else if(tab==='ia'){
-      $('#ttl').textContent='Análisis del mes';if(!S.iames)S.iames=hoyK();
+      $('#ttl').textContent='Análisis con IA';if(!S.iames)S.iames=hoyK();
       if(S.iagen){v.innerHTML=vIA();return}
       v.innerHTML=cargando;
-      if(fresh||!S.ia[S.iames])S.ia[S.iames]=await run('App_analisisIAGuardado',S.iames);
+      const r=await Promise.all([fresh||!S.ia[S.iames]?run('App_analisisIAGuardado',S.iames):S.ia[S.iames],run('App_analisisIAHistorial').catch(()=>[])]);
+      S.ia[S.iames]=r[0];S.iahist=r[1];
       if(S.tab==='ia')v.innerHTML=vIA();
     }else if(tab==='prest'){
       $('#ttl').textContent='Préstamo';v.innerHTML=cargando;
@@ -248,7 +326,7 @@ async function go(tab,fresh){
       if(tab==='super'){S.ssub='';if(!fresh)S.smk='';const r=await Promise.all([run('App_super',!!fresh),run('App_superMes',!!fresh)]);S.sup=r[0];S.smes=r[1];v.innerHTML=vSuper(S.sup);return}
       v.innerHTML=P[2](await run(P[1],!!fresh));
     }
-  }catch(e){falla(e)}
+  }catch(e){if(!quieto)falla(e)}
 }
 
 function vInicio(d){
@@ -428,15 +506,21 @@ const negrita=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
 const fechaGen=g=>{if(!g)return '';const p=g.split('T');return corto(p[0])+' '+(p[1]||'')};
 const iaLista=(arr,cls)=>(arr||[]).map(t=>`<div class="an ${cls||''}"><i></i><div>${negrita(t)}</div></div>`).join('');
 const iaRec=r=>`<div class="an rec"><i></i><div><b>${esc(r.titulo||'')}.</b> ${negrita(r.detalle||'')}${r.ahorro_mensual>0?`<div><span class="tag blue" style="margin:6px 0 0">Ahorro ≈ ${money(r.ahorro_mensual)} por mes</span></div>`:''}</div></div>`;
+const perTxt=k=>k.length===4?'Año '+k:mesTxt(k);
+const aniosIA=()=>{const y=+hoyK().slice(0,4);return [String(y),String(y-1)].filter(a=>+a>=2026)};
 const mesesIA=()=>{const out=[];let p=hoyK().split('-').map(Number),y=p[0],m=p[1];for(let i=0;i<12;i++){out.push(y+'-'+String(m).padStart(2,'0'));m--;if(!m){m=12;y--}}return out};
 // Inicio: solo lee el análisis guardado (no llama a la IA)
 async function cargarIAIni(mes){
   if(!$('#analisis'))return;
-  try{const a=S.ia[mes]||await IA_GET('analisisIAGuardado',mes);S.ia[mes]=a;const box=$('#analisis');if(box)box.innerHTML=vIAIni(a)}catch(e){}
+  try{
+    let a=S.ia[mes]||await IA_GET('analisisIAGuardado',mes);S.ia[mes]=a;
+    // A principio de mes todavía no hay análisis: se muestra el del mes que terminó
+    if(a.vacio){const p=mes.split('-').map(Number),ant=p[1]===1?(p[0]-1)+'-12':p[0]+'-'+String(p[1]-1).padStart(2,'0');const b=S.ia[ant]||await IA_GET('analisisIAGuardado',ant);S.ia[ant]=b;if(!b.vacio)a=b}
+    const box=$('#analisis');if(box)box.innerHTML=vIAIni(a)}catch(e){}
 }
 function vIAIni(a){
   if(a.vacio)return `<div class="card tap" onclick="S.iames='${a.mes}';go('ia')"><h2>Análisis del mes con IA</h2><p class="sub">Todavía no lo generaste para este mes. Entrá para armarlo: qué pasó con tus ingresos y gastos, qué podés mejorar y cómo les fue a tus activos contra la inflación ›</p></div>`;
-  return `<div class="card"><h2>Análisis del mes<button class="lnk" onclick="S.iames='${a.mes}';go('ia')">Ver completo ›</button></h2><p class="ia-tit">${negrita(a.titular||'')}</p>${iaLista((a.alertas||[]).slice(0,1),'alerta')}${(a.recomendaciones||[]).slice(0,2).map(iaRec).join('')}<p class="sub" style="margin-top:8px">Generado el ${esc(fechaGen(a.generado))}</p></div>`;
+  return `<div class="card"><h2>Análisis de ${esc(perTxt(a.mes).split(' ')[0].toLowerCase())}<button class="lnk" onclick="S.iames='${a.mes}';go('ia')">Ver completo ›</button></h2><p class="ia-tit">${negrita(a.titular||'')}</p>${iaLista((a.alertas||[]).slice(0,1),'alerta')}${(a.recomendaciones||[]).slice(0,2).map(iaRec).join('')}<p class="sub" style="margin-top:8px">Generado el ${esc(fechaGen(a.generado))}</p></div>`;
 }
 async function generarIA(){
   const mes=S.iames;S.iagen=true;S.iaerr='';$('#view').innerHTML=vIA();
@@ -444,33 +528,47 @@ async function generarIA(){
   S.iagen=false;if(S.tab==='ia'&&S.iames===mes)$('#view').innerHTML=vIA();
 }
 function iaMovs(a){
-  const mv=a.movimientos||{},recs=a.recomendaciones||[],aho=recs.reduce((s,r)=>s+(r.ahorro_mensual>0?r.ahorro_mensual:0),0);
+  const mv=a.movimientos||{};
   let h=`<div class="card"><h2>Movimientos del mes</h2><p class="ia-txt">${negrita(mv.resumen||'')}</p></div>`;
   if((mv.ingresos||[]).length)h+=`<div class="card"><h2>Ingresos</h2>${iaLista(mv.ingresos,'bien')}</div>`;
   if((mv.egresos||[]).length)h+=`<div class="card"><h2>Egresos</h2>${iaLista(mv.egresos,'sube')}</div>`;
-  if(recs.length)h+=`<div class="card"><h2>Qué podés mejorar</h2>${recs.map(iaRec).join('')}${aho?`<div class="kv" style="margin-top:6px"><span>Si aplicás todo</span><b class="pos">≈ ${money(aho)} por mes</b></div>`:''}</div>`;
-  return h;
+  return h+iaRecs(a.recomendaciones||[],'Qué podés mejorar');
 }
 function iaActivos(a){
   const ac=a.activos||{};
-  let h=`<div class="card"><h2>Activos en el mes</h2><p class="ia-txt">${negrita(ac.resumen||'')}</p>${ac.vs_inflacion?`<div class="ia-vs"><small>Contra la inflación</small>${negrita(ac.vs_inflacion)}</div>`:''}</div>`;
+  let h=`<div class="card"><h2>Activos en el ${a.tipo==='anual'?'año':'mes'}</h2><p class="ia-txt">${negrita(ac.resumen||'')}</p>${ac.vs_inflacion?`<div class="ia-vs"><small>Contra la inflación</small>${negrita(ac.vs_inflacion)}</div>`:''}</div>`;
   if((ac.puntos||[]).length)h+=`<div class="card"><h2>Cómo le fue a cada uno</h2>${iaLista(ac.puntos)}</div>`;
   if((ac.sugerencias||[]).length)h+=`<div class="card"><h2>Sugerencias</h2>${iaLista(ac.sugerencias,'rec')}</div>`;
   return h;
 }
 const iaPie=a=>`<p class="sub" style="text-align:center;margin:6px 0 14px">Generado el ${esc(fechaGen(a.generado))} con IA (Gemini). Puede equivocarse: revisá los números antes de decidir.<br><button class="chip" style="margin-top:10px" onclick="generarIA()">Actualizar análisis</button></p>`;
-const iaVacio=()=>`<div class="card"><h2>Análisis con IA</h2><p class="sub" style="margin-bottom:12px">Gemini lee los movimientos del mes (y de los 3 anteriores), las cuotas, los activos y la inflación. Te devuelve qué cambió y por qué, qué podés mejorar con un ahorro estimado y cómo les fue a tus inversiones contra el IPC.</p><button class="chip on" style="width:100%" onclick="generarIA()">Generar análisis</button></div>`;
-const iaSel=mes=>`<div class="tools"><select onchange="S.iames=this.value;S.iaerr='';go('ia')">${mesesIA().map(k=>`<option value="${k}" ${k===mes?'selected':''}>${esc(mesTxt(k))}</option>`).join('')}</select></div>`;
+const iaVacio=mes=>mes&&mes.length===4?`<div class="card"><h2>Balance anual con IA</h2><p class="sub" style="margin-bottom:12px">Gemini lee todo el año: Resumen Anual, los gastos principales de cada mes, los análisis mensuales guardados, los activos y la inflación acumulada. Te devuelve la evolución, los hábitos, la comparación interanual, cómo le fue a la cartera contra el IPC y objetivos para el año próximo.</p><button class="chip on" style="width:100%" onclick="generarIA()">Generar balance anual</button></div>`:`<div class="card"><h2>Análisis con IA</h2><p class="sub" style="margin-bottom:12px">Gemini lee los movimientos del mes (y de los 3 anteriores), las cuotas, los activos y la inflación. Te devuelve qué cambió y por qué, qué podés mejorar con un ahorro estimado y cómo les fue a tus inversiones contra el IPC.</p><button class="chip on" style="width:100%" onclick="generarIA()">Generar análisis</button></div>`;
+const iaSel=mes=>`<div class="tools"><select onchange="S.iames=this.value;S.iaerr='';go('ia')"><optgroup label="Mensual">${mesesIA().map(k=>`<option value="${k}" ${k===mes?'selected':''}>${esc(mesTxt(k))}</option>`).join('')}</optgroup><optgroup label="Anual">${aniosIA().map(k=>`<option value="${k}" ${k===mes?'selected':''}>Año ${k}</option>`).join('')}</optgroup></select></div>`;
+// Registro de todos los análisis guardados (pestaña "Registro IA" de la planilla)
+const iaHist=()=>{const L=S.iahist||[];if(!L.length)return '';
+  return `<div class="card"><h2>Registro de análisis</h2><p class="nota">Quedan guardados en la pestaña "Registro IA" de la planilla. Tocá uno para verlo.</p>${L.map(x=>`<div class="row tap" onclick="S.iames='${esc(x.p)}';S.iaerr='';go('ia')" style="${x.p===S.iames?'opacity:.55':''}"><div class="g"><div>${esc(perTxt(x.p))}${x.tipo==='Anual'?'<span class="tag blue">Anual</span>':''}</div><div class="sub" style="white-space:normal">${esc(String(x.titular||'').replace(/\*\*/g,''))}</div></div>${x.ahorro?`<div class="r sub">≈ ${money(x.ahorro)}/mes</div>`:''}</div>`).join('')}</div>`};
+const iaRecs=(recs,tit)=>{const aho=recs.reduce((s,r)=>s+(r.ahorro_mensual>0?r.ahorro_mensual:0),0);return recs.length?`<div class="card"><h2>${tit}</h2>${recs.map(iaRec).join('')}${aho?`<div class="kv" style="margin-top:6px"><span>Si aplicás todo</span><b class="pos">≈ ${money(aho)} por mes</b></div>`:''}</div>`:''};
+// Análisis anual: resumen, evolución, hábitos, interanual, recomendaciones y objetivos
+function iaAnual(a){
+  let h=`<div class="card"><h2>El año</h2><p class="ia-txt">${negrita(a.resumen||'')}</p></div>`;
+  if((a.evolucion||[]).length)h+=`<div class="card"><h2>Evolución</h2>${iaLista(a.evolucion)}</div>`;
+  if((a.categorias||[]).length)h+=`<div class="card"><h2>Categorías y hábitos</h2>${iaLista(a.categorias,'sube')}</div>`;
+  if(a.interanual)h+=`<div class="card"><h2>Interanual</h2><p class="ia-txt">${negrita(a.interanual)}</p></div>`;
+  h+=iaRecs(a.recomendaciones||[],'Qué mejorar el año próximo');
+  if((a.objetivos||[]).length)h+=`<div class="card"><h2>Objetivos</h2>${iaLista(a.objetivos,'rec')}</div>`;
+  return h;
+}
 const IA_GET=(fn,mes)=>run(fn==='analisisIA'?'App_analisisIA':'App_analisisIAGuardado',mes);
 function vIA(){
   const mes=S.iames,a=S.ia[mes];
   let h=iaSel(mes);
   if(S.iaerr)h+=`<div class="card"><p class="neg">${esc(S.iaerr)}</p></div>`;
-  if(S.iagen)return h+`<div class="empty"><b>Analizando ${esc(mesTxt(mes).toLowerCase())}…</b>La IA está leyendo tus movimientos y activos. Puede tardar hasta un minuto.</div>`;
-  if(!a||a.vacio)return h+iaVacio();
+  if(S.iagen)return h+`<div class="empty"><b>Analizando ${esc(perTxt(mes).toLowerCase())}…</b>La IA está leyendo tus movimientos y activos. Puede tardar hasta un minuto.</div>`;
+  if(!a||a.vacio)return h+iaVacio(mes)+iaHist();
   h+=`<div class="card"><p class="ia-tit">${negrita(a.titular||'')}</p>${iaLista(a.alertas,'alerta')}</div>`;
+  if(mes.length===4)return h+iaAnual(a)+iaActivos(a)+iaPie(a)+iaHist();
   h+=`<div class="seg"><button class="${S.iavista!=='act'?'on':''}" onclick="S.iavista='mov';$('#view').innerHTML=vIA()">Movimientos</button><button class="${S.iavista==='act'?'on':''}" onclick="S.iavista='act';$('#view').innerHTML=vIA()">Activos</button></div>`;
-  return h+(S.iavista==='act'?iaActivos(a):iaMovs(a))+iaPie(a);
+  return h+(S.iavista==='act'?iaActivos(a):iaMovs(a))+iaPie(a)+iaHist();
 }
 
 /* ---------- Fase 2: Préstamo ---------- */
@@ -612,7 +710,10 @@ function vSalario(d){
   return h;
 }
 
-nav();if(CFG.get('url')&&CFG.get('key'))go('inicio');else config();
+nav();
+if(CFG.get('url')&&CFG.get('key')){go('inicio');sincronizar();if(!navigator.onLine)estado('sinred')}else config();
+// La app queda guardada en el iPhone para abrir sin conexión (sw.js)
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 </script>
 </body>
