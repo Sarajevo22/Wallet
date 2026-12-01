@@ -90,6 +90,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .tag{display:inline-block;font-size:12px;border-radius:99px;padding:2px 8px;background:#2d373e;color:var(--mu);margin-left:6px;vertical-align:1px}
 .tag.red{background:rgba(236,116,128,.18);color:var(--red)}
 .tag.blue{background:rgba(93,180,251,.16);color:var(--blue)}
+.tag.vio{background:rgba(185,156,255,.18);color:#b99cff}
 /* Categoría tocable -> Movimientos filtrados */
 .tap{cursor:pointer}
 .tap:active{opacity:.6}
@@ -489,14 +490,25 @@ function irDia(f){
   window.scrollTo({top:t.getBoundingClientRect().top+window.scrollY-Math.max(safe,54)-130,behavior:'smooth'});
   const c=t.nextElementSibling;if(c){c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash')}
 }
+// Una cuota del mes dentro de la categoría: "Cuota 4/6", mes de la compra y cuántas quedan
+function filaCuota(c){
+  const ant=c.desde&&c.desde<S.mes,ult=c.nro&&c.nro===c.cuotas;
+  const tag=c.nro?`<span class="tag ${ant?'vio':'blue'}">Cuota ${c.nro}/${c.cuotas||'?'}</span>`:'';
+  const sub=[c.desde?(ant?'Compra de '+mesTxt(c.desde).toLowerCase():'Compra de este mes'):'',(!c.nro&&c.cuotas?c.cuotas+' cuotas':''),'total '+money(c.total),c.nro&&c.cuotas?(ult?'última cuota':'quedan '+(c.cuotas-c.nro)):''].filter(Boolean).join(' · ');
+  return `<div class="row"><span class="dot" style="background:${ant?'#b99cff':'var(--blue)'}"></span><div class="g"><div>${esc(c.n)}${tag}</div><div class="sub">${sub}</div></div><div class="r">${money(c.v)}</div></div>`;
+}
 // Resumen de la categoría: igual que el Resumen Anual = Valor Cuota de los movimientos del mes + cuotas de Cuotas_Auto
 function resCat(){
   const movs=S.mov.items.filter(x=>mismaCat(x.cat,S.cat));
   const ars=movs.filter(x=>x.mon!=='USD').reduce((a,x)=>a+x.vc,0),usd=movs.filter(x=>x.mon==='USD').reduce((a,x)=>a+x.vc,0);
   const cuo=S.cuo?S.cuo.items.filter(c=>mismaCat(c.cat,S.cat)):[],tc=cuo.reduce((a,c)=>a+c.v,0);
   let h=`<div class="hero"><small>${esc(S.cat)} en ${esc(mesTxt(S.mes).split(' ')[0].toLowerCase())}</small><b>${money(ars+tc)}</b>${usd?`<div class="usd">${money(usd,'USD')}</div>`:''}</div>`;
-  h+=`<div class="card"><div class="kv"><span>Movimientos del mes (${movs.length})</span>${money(ars)}</div>${cuo.length?`<div class="kv"><span>Cuotas con tarjeta del mes (${cuo.length})</span>${money(tc)}</div>`:''}<p class="sub" style="margin-top:8px">Las compras en cuotas suman solo la cuota del mes, como en Consumos por categoría.</p></div>`;
-  if(cuo.length)h+=`<details class="card"><summary>Cuotas con tarjeta de este mes ›</summary>${cuo.map(c=>`<div class="row"><div class="g"><div>${esc(c.n)}</div><div class="sub">${c.cuotas?c.cuotas+' cuotas · ':''}total ${money(c.total)}</div></div><div class="r">${money(c.v)}</div></div>`).join('')}</details>`;
+  const ant=cuo.filter(c=>c.desde&&c.desde<S.mes),tAnt=ant.reduce((a,c)=>a+c.v,0);
+  h+=`<div class="card"><div class="kv"><span>Movimientos del mes (${movs.length})</span>${money(ars)}</div>${cuo.length-ant.length?`<div class="kv"><span>Cuotas de compras de este mes (${cuo.length-ant.length})</span>${money(tc-tAnt)}</div>`:''}${ant.length?`<div class="kv"><span style="color:#b99cff">Cuotas de compras anteriores (${ant.length})</span>${money(tAnt)}</div>`:''}<p class="sub" style="margin-top:8px">Las compras en cuotas suman solo la cuota del mes, como en Consumos por categoría.</p></div>`;
+  if(cuo.length){
+    const ord=cuo.slice().sort((a,b)=>((b.desde&&b.desde<S.mes)-(a.desde&&a.desde<S.mes))||b.v-a.v);
+    h+=`<div class="card"><h2>Cuotas que caen este mes (${cuo.length})</h2>${ant.length?'<p class="nota">En violeta, compras de meses anteriores.</p>':''}${ord.map(filaCuota).join('')}</div>`;
+  }
   $('#rescat').innerHTML=h;
 }
 /* ---------- Fase 2: Vencimientos y Tarjetas ---------- */
@@ -782,8 +794,66 @@ function vSalario(d){
     h+=`<div class="card"><h2>${esc(x.p)}</h2><div class="kv"><span>Neto</span><b>${money(x.neto)}</b></div><div class="kv"><span>Bruto</span>${money(x.bruto)}</div><div class="kv"><span>Descuentos</span>${money(x.desc)}</div><div class="kv"><span>Aumento</span><span class="${x.inc&&x.inc!=='0,00%'?'pos':''}">${x.inc&&x.inc!=='0,00%'?'+'+esc(x.inc):'—'}</span></div></div>`;
   }
   const prox=d.sim.find(s=>/pr[oó]ximo/i.test(s.p)),dif=d.sim.find(s=>/diferencia/i.test(s.p));
-  if(prox)h+=`<div class="card"><h2>Próximo aumento (simulado)</h2><div class="kv"><span>Aumento</span>${esc(prox.inc)}</div><div class="kv"><span>Neto proyectado</span>${money(prox.neto)}</div>${dif?`<div class="kv"><span>Diferencia de bolsillo</span><span class="pos">+${money(dif.neto)}</span></div>`:''}<div class="kv"><span>Bruto proyectado</span>${money(prox.bruto)}</div></div>`;
+  if(prox)h+=`<div class="card"><h2>Próximo aumento (simulado)</h2><div class="kv"><span>Aumento</span>${ED()?`<a href="#" onclick="event.preventDefault();formSalPct()" style="color:inherit"><b>${esc(prox.inc)}</b> ✎</a>`:esc(prox.inc)}</div><div class="kv"><span>Neto proyectado</span>${money(prox.neto)}</div>${dif?`<div class="kv"><span>Diferencia de bolsillo</span><span class="pos">+${money(dif.neto)}</span></div>`:''}<div class="kv"><span>Bruto proyectado</span>${money(prox.bruto)}</div>${ED()?`<div class="btns" style="margin-top:12px"><button class="btn" onclick="formSalPct()">Cambiar %</button><button class="btn pri" onclick="formSalConf()">Confirmar como aumento efectivo</button></div>`:''}</div>`;
   return h;
+}
+
+/* --- Salario editable (AppSalario.gs): % del simulador y confirmar el aumento --- */
+const salPctDe=t=>{const n=aNum(t);return isFinite(n)?n:0};
+const salUlt=()=>S.sal.hist[S.sal.hist.length-1];
+function salProx(){return S.sal.sim.find(s=>/pr[oó]ximo/i.test(s.p))}
+// Estimación local mientras se escribe (la planilla hace la cuenta real: neto = bruto - 17%)
+function salEst(p,bruto){const b=bruto*(1+p/100);return {bruto:b,neto:b*0.83}}
+function formSalPct(){
+  const pr=salProx();if(!pr||!S.sal.hist.length)return;
+  abrir(`<h2>Simular próximo aumento</h2><form onsubmit="event.preventDefault();guardarSalPct()">
+  <label>Aumento (%)<input id="sP" inputmode="decimal" value="${esc(aTxt(salPctDe(pr.inc)))}" autocomplete="off"></label>
+  <div class="info" id="sInfo"></div><div class="err" id="fErr"></div>
+  <div class="btns"><button class="btn pri">Guardar</button><button type="button" class="btn" onclick="cerrar()">Cancelar</button></div></form>`);
+  $('#sP').addEventListener('input',infoSalPct);infoSalPct();
+}
+function infoSalPct(){
+  const p=aNum($('#sP').value),u=salUlt();
+  if(!isFinite(p)){$('#sInfo').textContent='';return}
+  const e=salEst(p,u.bruto);
+  $('#sInfo').innerHTML=`Sobre ${esc(u.p)}: neto aprox. <b>${money(e.neto)}</b> (+${money(e.neto-u.neto)}). El valor exacto lo calcula la planilla.`;
+}
+async function guardarSalPct(){
+  const p=aNum($('#sP').value);
+  if(!isFinite(p)||p<0||p>200){errF('Poné un porcentaje entre 0 y 200 (por ejemplo 8 o 8,5)');return}
+  errF('');ocupado(true);
+  try{const d=await post('edSalarioPct',{pct:p});cerrar();toast('Simulación actualizada');if(S.tab==='salario'&&d)$('#view').innerHTML=vSalario(d)}
+  catch(e){ocupado(false);errF(e.message)}
+}
+function formSalConf(){
+  const pr=salProx(),u=salUlt();if(!pr||!u)return;
+  const p=salPctDe(pr.inc),prem=(u.bruto-u.bas);
+  abrir(`<h2>Confirmar aumento efectivo</h2><form onsubmit="event.preventDefault();guardarSalConf()">
+  <p class="info">Se agrega al historial de Salario como último aumento. Desde ahí la planilla recalcula el sueldo actual, el aguinaldo, el plus vacacional y el simulador.</p>
+  <div class="dos"><label>Mes<input type="month" id="sM" value="${hoyK()}"></label><label>Aumento (%)<input id="sP" inputmode="decimal" value="${esc(aTxt(p))}" autocomplete="off"></label></div>
+  <div class="dos"><label>Sueldo básico<input id="sB" inputmode="decimal" autocomplete="off"></label><label>Premio / adicional<input id="sR" inputmode="decimal" autocomplete="off"></label></div>
+  <div class="info" id="sInfo"></div><div class="err" id="fErr"></div>
+  <div class="btns"><button class="btn pri">Cargar aumento</button><button type="button" class="btn" onclick="cerrar()">Cancelar</button></div></form>`);
+  S.salBase={bas:u.bas,prem:prem,toc:false};
+  const rec=()=>{if(S.salBase.toc)return;const q=aNum($('#sP').value);if(!isFinite(q))return;$('#sB').value=aTxt(Math.round(S.salBase.bas*(1+q/100)*100)/100);$('#sR').value=aTxt(Math.round(S.salBase.prem*(1+q/100)*100)/100)};
+  $('#sP').addEventListener('input',()=>{rec();infoSalConf()});
+  ['sB','sR'].forEach(id=>$('#'+id).addEventListener('input',()=>{S.salBase.toc=true;infoSalConf()}));
+  rec();infoSalConf();
+}
+function infoSalConf(){
+  const b=aNum($('#sB').value),r=aNum($('#sR').value),u=salUlt();
+  if(!isFinite(b)||!isFinite(r)){$('#sInfo').textContent='';return}
+  const neto=(b+r)*0.83;
+  $('#sInfo').innerHTML=`Neto aprox. <b>${money(neto)}</b> (+${money(neto-u.neto)} frente a ${esc(u.p)}). Si el recibo dice otro básico o premio, corregilos acá.`;
+}
+async function guardarSalConf(){
+  const mes=$('#sM').value,p=aNum($('#sP').value),b=aNum($('#sB').value),r=aNum($('#sR').value);
+  if(!/^\d{4}-\d{2}$/.test(mes)){errF('Elegí el mes');return}
+  if(!isFinite(p)||p<0||p>200){errF('Poné un porcentaje entre 0 y 200');return}
+  if(!isFinite(b)||b<=0||!isFinite(r)||r<0){errF('Revisá el básico y el premio');return}
+  errF('');ocupado(true);
+  try{const d=await post('edSalarioConfirmar',{mes:mes,pct:p,bas:b,prem:r});cerrar();toast('Aumento cargado');S.sali=-1;if(S.tab==='salario'&&d)$('#view').innerHTML=vSalario(d)}
+  catch(e){ocupado(false);errF(e.message)}
 }
 
 /* =====================================================================
@@ -792,7 +862,7 @@ function vSalario(d){
    la app sigue igual que antes, sin botones de edición.
    ===================================================================== */
 const nuevoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
-const ESCRIBE={edMovGuardar:1,edMovBorrar:1,edVencPagado:1,edVencProximo:1,edVencGuardar:1,edVencNuevo:1,edVencBorrar:1,edTarjetaGuardar:1,edActivoGuardar:1};
+const ESCRIBE={edSalarioPct:1,edSalarioConfirmar:1,edMovGuardar:1,edMovBorrar:1,edVencPagado:1,edVencProximo:1,edVencGuardar:1,edVencNuevo:1,edVencBorrar:1,edTarjetaGuardar:1,edActivoGuardar:1};
 const ENCOLABLE={edMovGuardar:1,edMovBorrar:1,edVencPagado:1};
 const sinRedEd=()=>new Error('Sin conexión. Sin internet se pueden cargar, editar y borrar movimientos y marcar vencimientos como pagados. Esto otro, cuando vuelva la conexión.');
 // Cambios hechos sin conexión (cifrados en el iPhone junto con lo demás)

@@ -84,6 +84,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .tag{display:inline-block;font-size:12px;border-radius:99px;padding:2px 8px;background:#2d373e;color:var(--mu);margin-left:6px;vertical-align:1px}
 .tag.red{background:rgba(236,116,128,.18);color:var(--red)}
 .tag.blue{background:rgba(93,180,251,.16);color:var(--blue)}
+.tag.vio{background:rgba(185,156,255,.18);color:#b99cff}
 details summary{list-style:none;cursor:pointer;color:var(--mu);font-size:15px;font-weight:600}
 details summary::-webkit-details-marker{display:none}
 details[open] summary{margin-bottom:8px}
@@ -256,7 +257,7 @@ function guardarDatos(){clearTimeout(guardarT);guardarT=setTimeout(()=>{
 function guardarCola(){try{ALM.setItem(CKEY,JSON.stringify(COLA))}catch(e){}estadoCola()}
 const claveD=(fn,mes)=>fn+'|'+(mes||'');
 const nuevoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
-const ESCRIBE={edMovGuardar:1,edMovBorrar:1,edVencPagado:1,edVencProximo:1,edVencGuardar:1,edVencNuevo:1,edVencBorrar:1,edTarjetaGuardar:1,edActivoGuardar:1,analisisIA:1};
+const ESCRIBE={edSalarioPct:1,edSalarioConfirmar:1,edMovGuardar:1,edMovBorrar:1,edVencPagado:1,edVencProximo:1,edVencGuardar:1,edVencNuevo:1,edVencBorrar:1,edTarjetaGuardar:1,edActivoGuardar:1,analisisIA:1};
 const ENCOLABLE={edMovGuardar:1,edMovBorrar:1,edVencPagado:1};
 const sinRedEd=()=>new Error('Sin conexión. Sin internet se pueden cargar, editar y borrar movimientos y marcar vencimientos como pagados; esto otro hay que hacerlo cuando vuelva la conexión.');
 async function enviar(fn,args){
@@ -748,8 +749,14 @@ function resCat(){
   const ars=movs.filter(x=>x.mon!=='USD').reduce((a,x)=>a+x.vc,0),usd=movs.filter(x=>x.mon==='USD').reduce((a,x)=>a+x.vc,0);
   const cuo=S.cuo?S.cuo.items.filter(c=>mismaCat(c.cat,S.cat)):[],tc=cuo.reduce((a,c)=>a+c.v,0);
   let h=`<div class="two" style="grid-template-columns:minmax(220px,1fr) 2fr"><div class="card"><small>${esc(S.cat)} en ${esc(mesTxt(S.mes).split(' ')[0].toLowerCase())}</small><b>${money(ars+tc)}</b>${usd?`<div class="sub">${money(usd,'USD')}</div>`:''}</div>`;
-  h+=`<div class="card"><div class="kv"><span>Movimientos del mes (${movs.length})</span>${money(ars)}</div>${cuo.length?`<div class="kv"><span>Cuotas con tarjeta del mes (${cuo.length})</span>${money(tc)}</div>`:''}<p class="sub" style="margin-top:8px">Las compras en cuotas suman solo la cuota del mes, como en Consumos por categoría.</p></div></div>`;
-  if(cuo.length)h+=`<div class="tcard"><details><summary style="padding:12px">Cuotas con tarjeta de este mes (${cuo.length})</summary><table class="tb"><thead><tr><th>Compra</th><th class="r">Cuotas</th><th class="r">Total</th><th class="r">Cuota del mes</th></tr></thead><tbody>${cuo.map(c=>`<tr><td>${esc(c.n)}</td><td class="r">${c.cuotas||'—'}</td><td class="r">${money(c.total)}</td><td class="r">${money(c.v)}</td></tr>`).join('')}</tbody></table></details></div>`;
+  const ant=cuo.filter(c=>c.desde&&c.desde<S.mes),tAnt=ant.reduce((a,c)=>a+c.v,0);
+  h+=`<div class="card"><div class="kv"><span>Movimientos del mes (${movs.length})</span>${money(ars)}</div>${cuo.length-ant.length?`<div class="kv"><span>Cuotas de compras de este mes (${cuo.length-ant.length})</span>${money(tc-tAnt)}</div>`:''}${ant.length?`<div class="kv"><span style="color:#b99cff">Cuotas de compras anteriores (${ant.length})</span>${money(tAnt)}</div>`:''}<p class="sub" style="margin-top:8px">Las compras en cuotas suman solo la cuota del mes, como en Consumos por categoría.</p></div></div>`;
+  if(cuo.length){
+    const ord=cuo.slice().sort((a,b)=>((b.desde&&b.desde<S.mes)-(a.desde&&a.desde<S.mes))||b.v-a.v);
+    h+=`<div class="tcard"><div style="padding:12px 12px 0"><b>Cuotas que caen este mes (${cuo.length})</b>${ant.length?'<span class="sub" style="margin-left:8px">En violeta, compras de meses anteriores.</span>':''}</div><table class="tb"><thead><tr><th>Compra</th><th>Cuota</th><th>Compró</th><th class="r">Quedan</th><th class="r">Total</th><th class="r">Cuota del mes</th></tr></thead><tbody>${ord.map(c=>{
+      const an=c.desde&&c.desde<S.mes;
+      return `<tr><td><span class="dot" style="display:inline-block;margin-right:8px;background:${an?'#b99cff':'var(--blue)'}"></span>${esc(c.n)}</td><td>${c.nro?`<span class="tag ${an?'vio':'blue'}" style="margin-left:0">${c.nro}/${c.cuotas||'?'}</span>`:(c.cuotas||'—')}</td><td>${c.desde?(an?esc(mesTxt(c.desde)):'Este mes'):'—'}</td><td class="r">${c.nro&&c.cuotas?(c.nro===c.cuotas?'Última':c.cuotas-c.nro):'—'}</td><td class="r">${money(c.total)}</td><td class="r">${money(c.v)}</td></tr>`}).join('')}</tbody></table></div>`;
+  }
   el.innerHTML=h;
 }
 function vMovsEd(){
@@ -1266,10 +1273,67 @@ function vSalarioMac(){
     der+=`<div class="card"><h2>${esc(x.p)}</h2><div class="kv"><span>Neto</span><b>${money(x.neto)}</b></div><div class="kv"><span>Bruto</span>${money(x.bruto)}</div><div class="kv"><span>Descuentos</span>${money(x.desc)}</div><div class="kv"><span>Aumento</span><span class="${x.inc&&x.inc!=='0,00%'?'pos':''}">${x.inc&&x.inc!=='0,00%'?'+'+esc(x.inc):'—'}</span></div></div>`;
   }
   const prox=d.sim.find(s=>/pr[oó]ximo/i.test(s.p)),dif=d.sim.find(s=>/diferencia/i.test(s.p));
-  if(prox)der+=`<div class="card"><h2>Próximo aumento (simulado)</h2><div class="kv"><span>Aumento</span>${esc(prox.inc)}</div><div class="kv"><span>Neto proyectado</span>${money(prox.neto)}</div>${dif?`<div class="kv"><span>Diferencia de bolsillo</span><span class="pos">+${money(dif.neto)}</span></div>`:''}<div class="kv"><span>Bruto proyectado</span>${money(prox.bruto)}</div></div>`;
+  if(prox)der+=`<div class="card"><h2>Próximo aumento (simulado)</h2><div class="kv"><span>Aumento</span><a href="#" onclick="event.preventDefault();formSalPct()" style="color:inherit" title="Cambiar el %"><b>${esc(prox.inc)}</b> ✎</a></div><div class="kv"><span>Neto proyectado</span>${money(prox.neto)}</div>${dif?`<div class="kv"><span>Diferencia de bolsillo</span><span class="pos">+${money(dif.neto)}</span></div>`:''}<div class="kv"><span>Bruto proyectado</span>${money(prox.bruto)}</div><div class="btns" style="margin-top:12px"><button class="btn" onclick="formSalPct()">Cambiar %</button><button class="btn pri" onclick="formSalConf()">Confirmar como aumento efectivo</button></div></div>`;
   return h+dash(izq,der,'minmax(0,1.5fr) minmax(0,1fr)');
 }
 
+
+/* --- Salario editable (AppSalario.gs): % del simulador y confirmar el aumento --- */
+const salPctDe=t=>{const n=aNum(t);return isFinite(n)?n:0};
+const salUlt=()=>S.sal.hist[S.sal.hist.length-1];
+function salProx(){return S.sal.sim.find(s=>/pr[oó]ximo/i.test(s.p))}
+const salErr=t=>{const e=$('#fErr');if(e)e.textContent=t};
+function formSalPct(){
+  const pr=salProx();if(!pr||!S.sal.hist.length)return;
+  abrir(`<h2>Simular próximo aumento</h2><form onsubmit="event.preventDefault();guardarSalPct()"><div class="fg">
+  <label>Aumento (%)<input id="sP" inputmode="decimal" value="${esc(aTxt(salPctDe(pr.inc)))}" autocomplete="off"></label>
+  </div><div class="info" id="sInfo"></div><div class="err" id="fErr"></div>
+  <div class="btns"><button type="button" class="btn" onclick="cerrar()">Cancelar</button><button class="btn pri">Guardar</button></div><div class="kbd">Enter guarda · Esc cierra</div></form>`);
+  $('#sP').addEventListener('input',infoSalPct);infoSalPct();setTimeout(()=>{$('#sP').focus();$('#sP').select()},30);
+}
+function infoSalPct(){
+  const p=aNum($('#sP').value),u=salUlt();
+  if(!isFinite(p)){$('#sInfo').textContent='';return}
+  const neto=u.bruto*(1+p/100)*0.83;
+  $('#sInfo').innerHTML=`Sobre ${esc(u.p)}: neto aprox. <b>${money(neto)}</b> (+${money(neto-u.neto)}). El valor exacto lo calcula la planilla.`;
+}
+async function guardarSalPct(){
+  const p=aNum($('#sP').value);
+  if(!isFinite(p)||p<0||p>200){salErr('Poné un porcentaje entre 0 y 200 (por ejemplo 8 o 8,5)');return}
+  salErr('');ocupado(true);
+  try{const d=await post('edSalarioPct',{pct:p});cerrar();toast('Simulación actualizada');if(S.tab==='salario'&&d){S.sal=d;rerender(vSalarioMac)}}
+  catch(e){ocupado(false);salErr(e.message)}
+}
+function formSalConf(){
+  const pr=salProx(),u=salUlt();if(!pr||!u)return;
+  const p=salPctDe(pr.inc);
+  abrir(`<h2>Confirmar aumento efectivo</h2><form onsubmit="event.preventDefault();guardarSalConf()">
+  <p class="info">Se agrega al historial de Salario como último aumento. Desde ahí la planilla recalcula el sueldo actual, el aguinaldo, el plus vacacional y el simulador.</p><div class="fg">
+  <label>Mes<input type="month" id="sM" value="${hoyK()}"></label><label>Aumento (%)<input id="sP" inputmode="decimal" value="${esc(aTxt(p))}" autocomplete="off"></label>
+  <label>Sueldo básico<input id="sB" inputmode="decimal" autocomplete="off"></label><label>Premio / adicional<input id="sR" inputmode="decimal" autocomplete="off"></label>
+  </div><div class="info" id="sInfo"></div><div class="err" id="fErr"></div>
+  <div class="btns"><button type="button" class="btn" onclick="cerrar()">Cancelar</button><button class="btn pri">Cargar aumento</button></div><div class="kbd">Enter guarda · Esc cierra</div></form>`);
+  S.salBase={bas:u.bas,prem:u.bruto-u.bas,toc:false};
+  const rec=()=>{if(S.salBase.toc)return;const q=aNum($('#sP').value);if(!isFinite(q))return;$('#sB').value=aTxt(Math.round(S.salBase.bas*(1+q/100)*100)/100);$('#sR').value=aTxt(Math.round(S.salBase.prem*(1+q/100)*100)/100)};
+  $('#sP').addEventListener('input',()=>{rec();infoSalConf()});
+  ['sB','sR'].forEach(id=>$('#'+id).addEventListener('input',()=>{S.salBase.toc=true;infoSalConf()}));
+  rec();infoSalConf();
+}
+function infoSalConf(){
+  const b=aNum($('#sB').value),r=aNum($('#sR').value),u=salUlt();
+  if(!isFinite(b)||!isFinite(r)){$('#sInfo').textContent='';return}
+  const neto=(b+r)*0.83;
+  $('#sInfo').innerHTML=`Neto aprox. <b>${money(neto)}</b> (+${money(neto-u.neto)} frente a ${esc(u.p)}). Si el recibo dice otro básico o premio, corregilos acá.`;
+}
+async function guardarSalConf(){
+  const mes=$('#sM').value,p=aNum($('#sP').value),b=aNum($('#sB').value),r=aNum($('#sR').value);
+  if(!/^\d{4}-\d{2}$/.test(mes)){salErr('Elegí el mes');return}
+  if(!isFinite(p)||p<0||p>200){salErr('Poné un porcentaje entre 0 y 200');return}
+  if(!isFinite(b)||b<=0||!isFinite(r)||r<0){salErr('Revisá el básico y el premio');return}
+  salErr('');ocupado(true);
+  try{const d=await post('edSalarioConfirmar',{mes:mes,pct:p,bas:b,prem:r});cerrar();toast('Aumento cargado');S.sali=-1;if(S.tab==='salario'&&d){S.sal=d;rerender(vSalarioMac)}}
+  catch(e){ocupado(false);salErr(e.message)}
+}
 
 /* ---------- Teclado ---------- */
 document.addEventListener('keydown',e=>{
