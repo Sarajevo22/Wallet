@@ -243,9 +243,25 @@
     const src = document.getElementById('app-js');
     const s = document.createElement('script'); s.textContent = src.textContent; document.body.appendChild(s);
   }
+  // Face ID / Touch ID: se lanza solo al abrir o al volver a la app. Si no reconoce o se cancela,
+  // queda el teclado del PIN (y el botón para reintentar Face ID).
+  let bioEnCurso = false;
+  async function intentarBio(auto) {
+    if (bioEnCurso || LLAVE) return;
+    bioEnCurso = true;
+    try { await abrirBio(); }
+    catch (e) {
+      if (PAD) PAD.msg(e.name === 'NotAllowedError' ? (auto ? 'Ingresá tu PIN' : bioNombre() + ' no te reconoció. Ingresá tu PIN') : (e.message || 'Ingresá tu PIN'), !auto && e.name !== 'NotAllowedError');
+    } finally { bioEnCurso = false; }
+  }
+  function bioAutomatico() {
+    if (!CFG || !CFG.bio || LLAVE) return;
+    if (document.visibilityState !== 'visible') { document.addEventListener('visibilitychange', bioAutomatico, { once: true }); return; }
+    setTimeout(() => intentarBio(true), 350);
+  }
   function pantallaBloqueo() {
     pedirPin('Billetera', CFG.espera > Date.now() ? 'Demasiados intentos. Esperá un poco.' : 'Ingresá tu PIN', probarPin, {
-      bio: CFG.bio ? () => abrirBio().catch(e => { if (PAD) PAD.msg(e.name === 'NotAllowedError' ? 'Cancelado. Probá de nuevo o usá el PIN' : (e.message || 'No se pudo'), true); }) : null,
+      bio: CFG.bio ? () => intentarBio(false) : null,
       olvide: () => aviso('¿Olvidaste el PIN?', 'Se borra lo guardado en este dispositivo: la URL, la clave y los datos descargados. La planilla no se toca. Después volvés a pegar la URL y la clave.', [
         ['Borrar y empezar de nuevo', async () => { await borrarTodo(); location.reload(); }], ['Volver', pantallaBloqueo]])
     });
@@ -265,7 +281,7 @@
       O = op;
       if (!window.crypto || !crypto.subtle || !window.indexedDB) { aviso('No se puede abrir', 'Este navegador no permite guardar datos cifrados (¿modo privado?). Abrí la app desde Safari normal.', [['Reintentar', () => location.reload()]]); return; }
       try { CFG = await leer(kCfg()); } catch (e) { CFG = null; }
-      if (CFG && CFG.pin) { pantallaBloqueo(); if (CFG.bio && O.bioAlAbrir) setTimeout(() => { const b = document.getElementById('cBio'); if (b) b.click(); }, 300); return; }
+      if (CFG && CFG.pin) { pantallaBloqueo(); bioAutomatico(); return; }
       // Primera vez con candado
       crearPin(async () => {
         if (await bioDisponible()) aviso('¿Usar ' + bioNombre() + '?', 'Así abrís la app sin escribir el PIN. El PIN sigue sirviendo siempre.', [
