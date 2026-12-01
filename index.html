@@ -1245,7 +1245,8 @@ async function cardSeguridad(){
   <div class="btns" style="margin-top:12px">${puede?`<button class="btn" onclick="bioOnOff(this)">${hay?'Apagar '+bio:'Usar '+bio}</button>`:''}
   <button class="btn" onclick="Candado.cambiarPin()">Cambiar PIN</button><button class="btn" onclick="Candado.bloquear()">Bloquear ahora</button>
   <button class="btn del" onclick="borrarDispositivo()">Borrar todo lo guardado en este iPhone</button></div>
-  <p class="sub" style="margin-top:10px">Se bloquea solo después de 3 minutos en segundo plano. 10 PIN equivocados seguidos borran lo guardado (la planilla no se toca).</p>`;
+  <div class="kv"><span>Bloquear después de</span><select onchange="Candado.setMinutos(this.value).then(()=>toast('Listo'))" style="padding:6px 12px;background:#12161a">${[3,15,30,60,240].map(n=>`<option value="${n}" ${Candado.minutos()==n?'selected':''}>${n<60?n+' min':n/60+' h'}</option>`).join('')}</select></div>
+  <p class="sub" style="margin-top:10px">Tiempo en segundo plano antes de volver a pedir Face ID o el PIN. 10 PIN equivocados seguidos borran lo guardado (la planilla no se toca).</p>`;
 }
 async function bioOnOff(b){
   b.disabled=true;

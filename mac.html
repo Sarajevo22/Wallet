@@ -1349,7 +1349,8 @@ async function cardSeguridad(){
   const bio=Candado.bioNombre(),hay=Candado.hayBio(),puede=await Candado.bioDisponible();
   el.innerHTML=`<h2>Seguridad de esta Mac</h2>
   <div class="kv"><span>Bloqueo con PIN</span>Activo</div><div class="kv"><span>${bio}</span>${hay?'Activo':puede?'Apagado':'No disponible'}</div><div class="kv"><span>Lo guardado en esta Mac (clave, datos, cambios sin conexión)</span>Cifrado</div>
-  <p class="sub" style="margin-top:10px">Se bloquea sola después de 30 minutos en segundo plano. 10 PIN equivocados seguidos borran lo guardado en esta Mac (la planilla no se toca).</p>
+  <div class="kv"><span>Bloquear después de</span><select onchange="Candado.setMinutos(this.value).then(()=>toast('Listo'))" style="padding:6px 12px;background:#12161a">${[3,15,30,60,240].map(n=>`<option value="${n}" ${Candado.minutos()==n?'selected':''}>${n<60?n+' min':n/60+' h'}</option>`).join('')}</select></div>
+  <p class="sub" style="margin-top:10px">Tiempo en segundo plano antes de volver a pedir Touch ID o el PIN. 10 PIN equivocados seguidos borran lo guardado en esta Mac (la planilla no se toca).</p>
   <div class="btns">${puede?`<button class="btn" onclick="bioOnOff(this)">${hay?'Apagar '+bio:'Usar '+bio}</button>`:''}<button class="btn" onclick="Candado.cambiarPin()">Cambiar PIN</button><button class="btn" onclick="Candado.bloquear()">Bloquear ahora</button><button class="btn del" onclick="borrarDispositivo()">Borrar lo guardado en esta Mac</button></div>`;
 }
 async function bioOnOff(b){
