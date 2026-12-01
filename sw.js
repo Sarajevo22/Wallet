@@ -1,5 +1,9 @@
-const CACHE = 'billetera-v8';
-const ARCHIVOS = ['./', 'index.html', 'mac.html', 'manifest.json', 'manifest-mac.json', 'icon-180.png', 'icon-512.png'];
+// Billetera – service worker: guarda la app (iPhone y Mac) para que abra sin conexión.
+// Los datos NO pasan por acá (van a Apps Script y quedan en el almacenamiento de la app).
+// Estrategia: primero la red (con 2,5 s de espera máxima) y si no hay, la copia guardada.
+// Así, cuando subís una versión nueva a GitHub, se ve en la próxima apertura con red.
+const CACHE = 'billetera-v9';
+const ARCHIVOS = ['./', 'index.html', 'mac.html', 'candado.js', 'manifest.json', 'manifest-mac.json', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
@@ -17,8 +21,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return;
-  if (url.search && req.mode !== 'navigate') return;
+  if (url.origin !== location.origin) return; // Apps Script y Google: directo a la red
+  if (url.search && req.mode !== 'navigate') return; // pedidos con parámetros: nunca desde la copia
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
     const red = fetch(req, { cache: 'no-cache' }).then(r => {
@@ -32,6 +36,6 @@ self.addEventListener('fetch', e => {
     } catch (err) {}
     const guardada = await c.match(req, { ignoreSearch: true });
     if (guardada) return guardada;
-    return red;
+    return red; // no hay copia: esperar a la red igual
   })());
 });
