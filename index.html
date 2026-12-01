@@ -129,17 +129,59 @@ details[open] summary{margin-bottom:8px}
 .ia-vs{background:rgba(93,180,251,.1);border-radius:14px;padding:12px;margin-top:12px;font-size:15px;line-height:1.45}
 .ia-vs small{display:block;color:var(--blue);font-size:13px;font-weight:600;margin-bottom:4px}
 .lnk{border:0;background:none;color:var(--blue);font:inherit;font-size:14px;padding:0;float:right}
+/* Fase 9: edición táctil */
+header .hb{display:flex;gap:8px}
+.rb.mas{font-size:24px;line-height:1;background:#e9eef1;color:#12161a;border-color:#e9eef1}
+.est .lnk{float:none;font-size:13px;color:#f3c969;text-decoration:underline}
+body.fijo{overflow:hidden}
+#modal{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.55);display:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#modal.on{display:flex;flex-direction:column;justify-content:flex-end}
+#modal .p{width:100%;max-width:520px;margin:40px auto 0;background:#1d252b;border-radius:28px 28px 0 0;padding:20px 16px calc(env(safe-area-inset-bottom,0px) + 24px)}
+#modal h2{font-size:19px;font-weight:600;margin:0 2px 14px}
+#modal label{display:block;color:var(--mu);font-size:13px;margin-bottom:12px}
+#modal label input,#modal label select{display:block;width:100%;margin:5px 0 0;background:#12161a;border-radius:14px;padding:13px 14px;font-size:17px;color:var(--tx);min-height:50px}
+#modal input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
+#modal input:disabled,#modal select:disabled{opacity:.45}
+#modal .mrow{display:flex;gap:8px}
+#modal .mrow input{flex:1;font-size:24px;font-weight:600}
+#modal .mrow select{width:96px;flex:none}
+#modal .dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#modal label.ck{display:flex;align-items:center;gap:10px;color:var(--tx);font-size:16px;padding:4px 2px}
+#modal label.ck input{width:24px;height:24px;min-height:0;margin:0;accent-color:var(--blue)}
+.info{color:var(--mu);font-size:13px;line-height:1.45;margin:4px 2px 8px}
+.err{color:var(--red);font-size:14px;min-height:4px;margin:0 2px 8px}
+.btns{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.btn{border:0;border-radius:16px;padding:15px;font:inherit;font-size:17px;background:#2d373e;color:var(--tx);width:100%}
+.btn.pri{background:#e9eef1;color:#12161a;font-weight:600}
+.btn.del{background:rgba(236,116,128,.16);color:var(--red)}
+.btn.add{background:var(--card);color:var(--blue);font-weight:600}
+.btn:disabled{opacity:.5}
+.mini{border:0;background:#2d373e;color:var(--tx);border-radius:12px;padding:8px 12px;font:inherit;font-size:14px;flex:none}
+.sw{position:relative;flex:none;width:51px;height:31px;border-radius:99px;border:0;background:#3a4a56;transition:background .2s;margin-left:4px}
+.sw::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.sw.on{background:var(--grn)}
+.sw.on::after{transform:translateX(20px)}
+.row.tap0:active{opacity:.6}
+.row.ed{cursor:pointer}
+.row.ed:active{background:rgba(255,255,255,.04)}
+#toast{position:fixed;left:50%;transform:translate(-50%,-20px);top:calc(env(safe-area-inset-top,0px) + 10px);max-width:calc(100% - 32px);background:#e9eef1;color:#12161a;border-radius:16px;padding:12px 16px;font-size:15px;opacity:0;pointer-events:none;transition:.25s;z-index:9;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast.bad{background:var(--red);color:#fff}
 </style>
 </head>
 <body>
 <div id="app">
-  <header><h1 id="ttl">Inicio</h1><button class="rb" aria-label="Actualizar" onclick="go(S.tab,true)">&#8635;</button></header><div id="est" class="est"></div>
+  <header><h1 id="ttl">Inicio</h1><div class="hb"><button class="rb mas" id="bNuevo" aria-label="Nuevo movimiento" onclick="formMov(0)" style="display:none">+</button><button class="rb" aria-label="Actualizar" onclick="go(S.tab,true)">&#8635;</button></div></header><div id="est" class="est"></div>
   <main id="view"></main>
 </div>
 <nav id="nav"></nav>
 <div id="sheet" onclick="if(event.target===this)menu(false)"><div class="p" id="menu"></div></div>
+<div id="modal" onclick="if(event.target===this)cerrar()"><div class="p" id="mp"></div></div>
+<div id="toast"></div>
 
-<script>
+<script src="candado.js"></script>
+<!-- El código de la app corre recién cuando se desbloquea con el PIN o Face ID (candado.js) -->
+<script type="text/plain" id="app-js">
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=(n,m)=>(n<0?'−':'')+(m==='USD'?'US$ ':'$')+Math.abs(n).toLocaleString('es-AR',{maximumFractionDigits:m==='USD'?2:0});
@@ -148,7 +190,21 @@ const mesTxt=k=>{const p=k.split('-');return cap(new Date(p[0],p[1]-1,1).toLocal
 const diaTxt=f=>{const p=f.split('-');return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})};
 const corto=f=>{const p=f.split('-');return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('es-AR',{day:'numeric',month:'short'})};
 /* ---------- Conexión con Apps Script (URL + clave guardadas en este iPhone) ---------- */
-const CFG={get(k){try{return localStorage.getItem('billetera_'+k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem('billetera_'+k,v)}catch(e){}}};
+// Todo se guarda cifrado en el iPhone (candado.js): ALM en lugar de localStorage
+const CFG={get(k){try{return ALM.getItem('billetera_'+k)||''}catch(e){return ''}},set(k,v){try{ALM.setItem('billetera_'+k,v)}catch(e){}}};
+// Clave del iPhone ("ip…", de App_crearClaveIphone): todo por POST, la clave nunca va en la URL y se puede editar.
+// Clave vieja de solo lectura: como antes (GET), sin edición.
+const ED=()=>/^(ip|ed)/.test(CFG.get('key'));
+async function enviar(fn,args){
+  const url=CFG.get('url'),key=CFG.get('key');
+  if(!url||!key){config();throw new Error('Falta configurar la conexión')}
+  let r;
+  try{r=await fetch(url,{method:'POST',body:JSON.stringify({key:key,fn:fn,args:args||{}}),headers:{'Content-Type':'text/plain;charset=utf-8'},cache:'no-store',redirect:'follow'})}
+  catch(e){const err=new Error('Sin conexión con Apps Script. Revisá internet o la URL.');err.red=true;throw err}
+  let j;try{j=await r.json()}catch(e){throw new Error('Apps Script no devolvió datos. Revisá que esté publicada la versión nueva de la implementación.')}
+  if(!j.ok){if(/clave/i.test(j.error||''))setTimeout(config,1500);throw new Error(j.error||'Error')}
+  return j.data;
+}
 // Nombre de la función de Apps Script -> [fn de la API, parámetros]
 const API={App_inicio:['inicio',['fresh']],App_movimientos:['movimientos',['mes','fresh']],App_vencimientos:['vencimientos',['fresh']],App_cuotas:['cuotas',['fresh']],App_prestamo:['prestamo',['fresh']],App_activos:['activos',['fresh']],App_ipc:['ipc',['fresh']],App_super:['super',['fresh']],App_resumenAnual:['resumenAnual',['fresh']],App_salario:['salario',['fresh']],App_cuotasMes:['cuotasMes',['mes','fresh']],App_cuotasPorMes:['cuotasPorMes',['fresh']],App_superMes:['superMes',['fresh']],App_cuotasFin:['cuotasFin',['fresh']],App_analisisIA:['analisisIA',['mes']],App_analisisIAGuardado:['analisisIAGuardado',['mes']],App_analisisIAHistorial:['analisisIAHistorial',[]]};
 /* ---------- Datos guardados en el iPhone (Fase 8) ----------
@@ -156,19 +212,20 @@ const API={App_inicio:['inicio',['fresh']],App_movimientos:['movimientos',['mes'
    Al abrir se muestra lo guardado al instante y se pide el paquete en segundo plano:
    si la planilla no cambió, Apps Script solo contesta "igual". */
 const DKEY='billetera_datos';
-const DATOS=(()=>{let o=null;try{o=JSON.parse(localStorage.getItem(DKEY)||'null')}catch(e){}return o&&o.d&&o.v?o:{ver:'',t:0,d:{},v:{}}})();
+const DATOS=(()=>{let o=null;try{o=JSON.parse(ALM.getItem(DKEY)||'null')}catch(e){}return o&&o.d&&o.v?o:{ver:'',t:0,d:{},v:{}}})();
 let guardarT=0;
 function guardarDatos(){clearTimeout(guardarT);guardarT=setTimeout(()=>{
-  try{localStorage.setItem(DKEY,JSON.stringify(DATOS))}
+  try{ALM.setItem(DKEY,JSON.stringify(DATOS))}
   catch(e){// sin lugar: quedan solo las pantallas de la última huella
     Object.keys(DATOS.d).forEach(k=>{if(DATOS.v[k]!==DATOS.ver){delete DATOS.d[k];delete DATOS.v[k]}});
-    try{localStorage.setItem(DKEY,JSON.stringify(DATOS))}catch(e2){}}
+    try{ALM.setItem(DKEY,JSON.stringify(DATOS))}catch(e2){}}
 },300)}
 const claveD=(fn,mes)=>fn+'|'+(mes||'');
 const NO_GUARDAR={analisisIA:1};
 async function pedir(params){
   const url=CFG.get('url'),key=CFG.get('key');
   if(!url||!key){config();throw new Error('Falta configurar la conexión')}
+  if(ED()){const a=Object.assign({},params),fn=a.fn;delete a.fn;if(a.fresh)a.fresh=true;return enviar(fn,a)}
   const q=new URLSearchParams(Object.assign({key:key},params));
   let r;
   try{r=await fetch(url+(url.includes('?')?'&':'?')+q.toString(),{cache:'no-store'})}
@@ -201,14 +258,18 @@ function sincronizar(fresh){
   if(sincr)return sincr;
   if(!CFG.get('url')||!CFG.get('key'))return Promise.resolve();
   estado('cargando');
+  const esc0=typeof escrituras==='number'?escrituras:0;
   sincr=(async()=>{
     try{
+      if(ED()&&COLA.ops.length){await vaciarCola();if(escrituras!==esc0){estado('ok');return}} // primero lo hecho sin conexión
       const r=await pedir(Object.assign({fn:'paquete',ver:DATOS.ver},fresh?{fresh:'1'}:{}));
-      ultSync=Date.now();DATOS.t=ultSync;
+      ultSync=Date.now();
+      if(ED()&&escrituras!==esc0){estado('ok');return} // hubo un cambio mientras tanto: viene otro paquete
+      DATOS.t=ultSync;
       if(!r.igual){
         DATOS.ver=r.ver;
         Object.keys(r.d||{}).forEach(k=>{DATOS.d[k]=r.d[k];DATOS.v[k]=r.ver});
-        S.ia={}; // el análisis guardado puede haber cambiado
+        S.ia={};S.tj=null;S.act=null;S.L=null; // pueden haber cambiado
         redibujar();
       }
       guardarDatos();estado('ok');
@@ -220,23 +281,33 @@ function sincronizar(fresh){
 function redibujar(){
   const a=document.activeElement;
   if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return; // no cortar lo que se está escribiendo
-  if(['x','config'].includes(S.tab)||S.iagen)return;
+  if(['x','config'].includes(S.tab)||S.iagen||$('#modal').classList.contains('on'))return;
   const y=window.scrollY;go(S.tab,false,true).then(()=>window.scrollTo(0,y));
 }
 // Estado: girando mientras actualiza, aviso si no hay red con la hora de los datos
+let sinRed=false;
 function estado(e){
-  const b=document.querySelector('.rb');if(b)b.classList.toggle('gira',e==='cargando');
-  const el=$('#est');if(!el)return;
-  if(e==='sinred'){const t=DATOS.t?new Date(DATOS.t):null;
-    el.innerHTML=`Sin conexión${t?' · datos del '+t.toLocaleDateString('es-AR',{day:'numeric',month:'short'})+' a las '+t.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):''}`;el.className='est on'}
-  else if(e==='ok')el.className='est';
+  const b=document.querySelector('.rb:not(.mas)');if(b)b.classList.toggle('gira',e==='cargando');
+  if(e==='sinred')sinRed=true;else if(e==='ok')sinRed=false;
+  estadoCola();
 }
-window.addEventListener('online',()=>sincronizar());
+// Aviso amarillo: sin conexión (con la hora de los datos) y cambios sin sincronizar
+function estadoCola(){
+  const el=$('#est');if(!el)return;const p=[];
+  if(sinRed||!navigator.onLine){const t=DATOS.t?new Date(DATOS.t):null;p.push(`Sin conexión${t?' · datos del '+t.toLocaleDateString('es-AR',{day:'numeric',month:'short'})+' a las '+t.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):''}`)}
+  if(typeof COLA!=='undefined'){
+    if(COLA.ops.length)p.push(`${COLA.ops.length} ${COLA.ops.length===1?'cambio':'cambios'} sin sincronizar`);
+    if(COLA.err.length)p.push(`<button class="lnk" onclick="verErrores()">${COLA.err.length} ${COLA.err.length===1?'cambio no se guardó':'cambios no se guardaron'} ›</button>`);
+  }
+  el.innerHTML=p.join(' · ');el.className=p.length?'est on':'est';
+}
+window.addEventListener('online',()=>{sinRed=false;estadoCola();sincronizar()});
 window.addEventListener('offline',()=>estado('sinred'));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-ultSync>60000)sincronizar()});
 function config(){
   S.tab='x';nav();$('#ttl').textContent='Configuración';
-  $('#view').innerHTML=`<div class="card"><h2>Conexión</h2><p class="sub" style="margin-bottom:12px">Pegá la URL de la implementación de Apps Script (termina en /exec) y la clave que generó App_crearClave. Quedan guardadas solo en este iPhone.</p><input id="cu" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(CFG.get('url'))}" autocapitalize="off" autocorrect="off" style="background:#12161a"><input id="ck" type="password" placeholder="Clave" value="${esc(CFG.get('key'))}" autocapitalize="off" autocorrect="off" style="margin-top:6px;background:#12161a"><button class="chip on" style="width:100%;margin-top:10px" onclick="CFG.set('url',$('#cu').value.trim());CFG.set('key',$('#ck').value.trim());go('inicio',true)">Guardar y abrir</button></div>`;
+  $('#view').innerHTML=`<div class="card"><h2>Conexión</h2><p class="sub" style="margin-bottom:12px">Pegá la URL de la implementación de Apps Script (termina en /exec) y la <b>clave del iPhone</b> que generó App_crearClaveIphone (empieza con “ip”). Quedan guardadas cifradas, solo en este iPhone.</p><input id="cu" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(CFG.get('url'))}" autocapitalize="off" autocorrect="off" style="background:#12161a"><input id="ck" type="password" placeholder="Clave del iPhone" value="${esc(CFG.get('key'))}" autocapitalize="off" autocorrect="off" style="margin-top:6px;background:#12161a"><button class="chip on" style="width:100%;margin-top:10px" onclick="CFG.set('url',$('#cu').value.trim());CFG.set('key',$('#ck').value.trim());S.L=null;DATOS.ver='';go('inicio',true)">Guardar y abrir</button></div><div class="card" id="seg"></div>`;
+  cardSeguridad();
 }
 // Monto en pesos (o en dólares si solo hay dólares)
 const ppal=o=>!o?'—':(o.ars||!o.usd?money(o.ars):money(o.usd,'USD'));
@@ -255,7 +326,7 @@ const IC={
 const TABS=[['inicio','Inicio'],['movs','Movimientos'],['venc','Vencimientos'],['activos','Activos'],['mas','Más']];
 // [texto, pestaña] o [texto, número de fase si todavía no existe]
 const MENU=[['Análisis con IA','ia'],['Tarjetas','tarj'],['Cuotas','cuotas'],['Préstamo','prest'],['Súper','super'],['Resumen Anual','anual'],['Consumos por categoría','consumos'],['Salario','salario'],['Inflación','ipc'],['Configuración','config']];
-const S={tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,venc:null,cmes:'',cat:'',volver:'',cuo:null,dia:'',smk:'',ssub:'',sup:null,smes:null,an:null,ames:'',sal:null,sali:-1,cq:null,cpm:null,cuom:'',cvista:'vig',cfin:null,ia:{},iames:'',iavista:'mov',iagen:false,iaerr:''};
+const S={tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,venc:null,cmes:'',cat:'',volver:'',cuo:null,dia:'',smk:'',ssub:'',sup:null,smes:null,an:null,ames:'',sal:null,sali:-1,cq:null,cpm:null,cuom:'',cvista:'vig',cfin:null,ia:{},iames:'',iavista:'mov',iagen:false,iaerr:'',ult:{},L:null,edit:null,ven:null,tj:null,act:null,verPag:false};
 // Días hasta una fecha en palabras
 const enDias=n=>n===0?'Hoy':n===1?'Mañana':n===-1?'Ayer':n<0?`Hace ${-n} días`:`En ${n} días`;
 // Mes en curso 'aaaa-mm' según la hora del iPhone
@@ -264,6 +335,7 @@ const hoyK=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth(
 const mesCorto=k=>{const p=k.split('-');return new Date(p[0],p[1]-1,1).toLocaleDateString('es-AR',{month:'short'}).replace('.','')};
 
 function nav(){
+  const bn=$('#bNuevo');if(bn)bn.style.display=ED()&&!['x','config'].includes(S.tab)?'':'none';
   $('#nav').innerHTML=TABS.map(t=>`<button class="${S.tab===t[0]||(t[0]==='venc'&&S.tab==='tarj')||(t[0]==='activos'&&S.tab==='ipc')?'on':''}" onclick="${t[0]==='mas'?'menu(true)':t[0]==='movs'?'verMovs()':`go('${t[0]}')`}"><svg viewBox="0 0 24 24">${IC[t[0]]}</svg>${t[1]}</button>`).join('');
 }
 function menu(on){
@@ -289,15 +361,16 @@ async function go(tab,fresh,quieto){
     }else if(tab==='movs'){
       $('#ttl').textContent='Movimientos';v.innerHTML=cargando;
       if(S.cat){
-        const r=await Promise.all([run('App_movimientos',S.mes,!!fresh),run('App_cuotasMes',S.mes,!!fresh)]);
+        const r=await Promise.all([leerMovs(S.mes,!!fresh),run('App_cuotasMes',S.mes,!!fresh)]);
         S.mov=r[0];S.cuo=r[1];
         if(S.cuo.mes!==S.mov.mes)S.cuo=await run('App_cuotasMes',S.mov.mes,!!fresh);
-      }else{S.mov=await run('App_movimientos',S.mes,!!fresh);S.cuo=null}
+      }else{S.mov=await leerMovs(S.mes,!!fresh);S.cuo=null}
       S.mes=S.mov.mes;
       v.innerHTML=vMovs();if(S.cat)resCat();lista();
     }else if(tab==='venc'||tab==='tarj'){
       $('#ttl').textContent=tab==='venc'?'Vencimientos':'Tarjetas';v.innerHTML=cargando;
       S.venc=await run('App_vencimientos',!!fresh);
+      if(ED()&&tab==='venc')S.ven=await post('edVencs',{fresh:!!fresh});
       v.innerHTML=vVenc(tab);
     }else if(tab==='cuotas'){
       $('#ttl').textContent='Cuotas';v.innerHTML=cargando;
@@ -323,6 +396,7 @@ async function go(tab,fresh,quieto){
       if(tab==='config'){config();return}
       if(!P)return;
       $('#ttl').textContent=P[0];v.innerHTML=cargando;
+      if(tab==='activos'&&ED()){S.act=await post('edActivos',{fresh:!!fresh}).catch(()=>null)}
       if(tab==='super'){S.ssub='';if(!fresh)S.smk='';const r=await Promise.all([run('App_super',!!fresh),run('App_superMes',!!fresh)]);S.sup=r[0];S.smes=r[1];v.innerHTML=vSuper(S.sup);return}
       v.innerHTML=P[2](await run(P[1],!!fresh));
     }
@@ -387,7 +461,7 @@ function lista(){
     if(x.f!==dia){if(abierto)h+='</div>';dia=x.f;h+=`<div class="dn" id="d-${x.f}">${esc(diaTxt(x.f))}</div><div class="card" style="padding:4px 16px">`;abierto=true}
     const ing=x.t==='Ingreso',otro=x.t!=='Ingreso'&&x.t!=='Gasto';
     const tipo=otro&&x.t?` · ${esc(x.t)}`:'';
-    h+=`<div class="row"><div class="g"><div>${esc(x.d)}</div><div class="sub"><span class="cdot" style="background:${colCat(x.cat)}"></span>${esc(x.cat||'Sin categoría')} · ${esc(x.c)}${tipo}</div></div><div class="r ${ing?'pos':otro?'neu':''}">${ing?'+':''}${money(x.m,x.mon)}${x.q>1?`<div class="sub">${x.q} cuotas de ${money(x.vc,x.mon)}</div>`:''}</div></div>`;
+    h+=`<div class="row${x.fila?' ed" onclick="formMov('+x.fila+')':''}"><div class="g"><div>${esc(x.d)}${x.ex?'<span class="tag">Excluido</span>':''}${x.pend?'<span class="tag blue">Sin sincronizar</span>':''}</div><div class="sub"><span class="cdot" style="background:${colCat(x.cat)}"></span>${esc(x.cat||'Sin categoría')} · ${esc(x.c)}${tipo}</div></div><div class="r ${ing?'pos':otro?'neu':''}">${ing?'+':''}${money(x.m,x.mon)}${x.q>1?`<div class="sub">${x.q} cuotas de ${money(x.vc,x.mon)}</div>`:''}</div></div>`;
   });
   $('#lista').innerHTML=h+'</div>';
 }
@@ -427,11 +501,11 @@ function resCat(){
 }
 /* ---------- Fase 2: Vencimientos y Tarjetas ---------- */
 const monto=(ars,usd)=>`${ars||!usd?money(ars):''}${usd?`<div class="${ars?'sub':''}">${money(usd,'USD')}</div>`:''}`;
-function verVenc(tab){S.tab=tab;nav();$('#ttl').textContent=tab==='venc'?'Vencimientos':'Tarjetas';$('#view').innerHTML=vVenc(tab)}
+function verVenc(tab){if(ED()&&tab==='venc'&&!S.ven){go(tab);return}S.tab=tab;nav();$('#ttl').textContent=tab==='venc'?'Vencimientos':'Tarjetas';$('#view').innerHTML=vVenc(tab)}
 function vVenc(tab){
   const d=S.venc;
   const seg=`<div class="seg"><button class="${tab==='venc'?'on':''}" onclick="verVenc('venc')">Vencimientos</button><button class="${tab==='tarj'?'on':''}" onclick="verVenc('tarj')">Tarjetas</button></div>`;
-  return seg+(tab==='venc'?vVencLista(d):vTarjetas(d));
+  return seg+(tab==='venc'?(ED()&&S.ven?vVencEd():vVencLista(d)):vTarjetas(d));
 }
 function vVencLista(d){
   let h=`<div class="hero"><small>Pendiente de pago</small><b>${money(d.totalPend.ars)}</b>${d.totalPend.usd?`<div class="usd">${money(d.totalPend.usd,'USD')}</div>`:''}</div>`;
@@ -464,8 +538,9 @@ function vTarjetas(d){
     const kv=[['Cierre',t.cierre?corto(t.cierre)+(cerrada?' (cerrado)':''):'—'],['Vencimiento',t.venc?corto(t.venc):'—']];
     if(t.pcierre)kv.push(['Próximo cierre',corto(t.pcierre)]);
     if(t.pvenc)kv.push(['Próximo vencimiento',corto(t.pvenc)]);
-    return `<div class="card"><div class="row" style="padding-top:0"><div class="ic logo">${logoRed(t.n)}</div><div class="g"><div>${esc(t.n)}</div><div class="sub"><span class="cdot" style="background:${colBanco(t.banco)}"></span>${esc(t.banco)}</div></div><div class="r">${monto(t.ars,t.usd)}</div></div>${kv.map(x=>`<div class="kv"><span>${x[0]}</span>${esc(x[1])}</div>`).join('')}</div>`;
+    return `<div class="card${ED()?' tap':''}"${ED()?` data-n="${esc(t.n)}" onclick="formTarjN(this.dataset.n)"`:''}><div class="row" style="padding-top:0"><div class="ic logo">${logoRed(t.n)}</div><div class="g"><div>${esc(t.n)}</div><div class="sub"><span class="cdot" style="background:${colBanco(t.banco)}"></span>${esc(t.banco)}</div></div><div class="r">${monto(t.ars,t.usd)}</div></div>${kv.map(x=>`<div class="kv"><span>${x[0]}</span>${esc(x[1])}</div>`).join('')}</div>`;
   }).join('');
+  if(ED())h+='<p class="sub" style="text-align:center;margin-top:6px">Tocá una tarjeta para cargar las fechas del resumen.</p>';
   return h;
 }
 
@@ -600,10 +675,11 @@ function vActivos(d){
   if(ars){const r=kv(ars,'rendimiento %');h+=`<div class="hero"><small>Cartera en pesos</small><b>${esc(kv(ars,'capital actual'))}</b><div class="usd">Rendimiento ${esc(kv(ars,'rendimiento total'))} · <span class="${pctCls(r)}">${esc(r)}</span></div></div>`;}
   h+=d.carteras.filter(c=>c!==ars).map(c=>`<div class="card"><h2>${esc(c.titulo)}</h2>${c.filas.map(f=>`<div class="kv"><span>${esc(f.k)}</span>${esc(f.v)}</div>`).join('')}</div>`).join('');
   const fila=a=>{const sub=[a.tipo,a.ini?'desde '+corto(a.ini):'',a.venc?'vence '+corto(a.venc):'',a.tna?'TNA '+a.tna:''].filter(Boolean).join(' · ');
-    return `<div class="row"><div class="g"><div>${esc(a.n)}</div><div class="sub">${esc(sub)}</div></div><div class="r">${money(a.act,a.mon)}<div class="sub"><span class="${pctCls(a.pct)}">${esc(a.pct||'—')}</span>${a.real?` · real <span class="${pctCls(a.real)}">${esc(a.real)}</span>`:''}</div></div></div>`};
+    return `<div class="row${ED()?' ed':''}"${ED()?` data-n="${esc(a.n)}" onclick="accAct(this.dataset.n)"`:''}><div class="g"><div>${esc(a.n)}</div><div class="sub">${esc(sub)}</div></div><div class="r">${money(a.act,a.mon)}<div class="sub"><span class="${pctCls(a.pct)}">${esc(a.pct||'—')}</span>${a.real?` · real <span class="${pctCls(a.real)}">${esc(a.real)}</span>`:''}</div></div></div>`};
   if(d.activos.length)h+=`<div class="card"><h2>Activos (${d.activos.length})</h2>${d.activos.map(fila).join('')}</div>`;
   else h+='<div class="empty"><b>Sin activos</b>No hay activos con estado Activo.</div>';
   if(d.cerrados.length)h+=`<div class="card"><details><summary>Cerrados (${d.cerrados.length})</summary>${d.cerrados.map(fila).join('')}</details></div>`;
+  if(ED())h+=`<button class="btn add" onclick="formAct(0)">+ Nuevo activo</button><p class="sub" style="text-align:center;margin-top:10px">Tocá un activo para cargar un aporte o retiro, o editar sus datos.</p>`;
   return h;
 }
 function vIpc(d){
@@ -710,11 +786,418 @@ function vSalario(d){
   return h;
 }
 
-nav();
+/* =====================================================================
+   Fase 9: edición desde el iPhone (las mismas funciones de AppEdit.gs que usa la Mac)
+   Solo con la clave del iPhone (empieza con "ip"). Con la clave vieja de lectura
+   la app sigue igual que antes, sin botones de edición.
+   ===================================================================== */
+const nuevoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+const ESCRIBE={edMovGuardar:1,edMovBorrar:1,edVencPagado:1,edVencProximo:1,edVencGuardar:1,edVencNuevo:1,edVencBorrar:1,edTarjetaGuardar:1,edActivoGuardar:1};
+const ENCOLABLE={edMovGuardar:1,edMovBorrar:1,edVencPagado:1};
+const sinRedEd=()=>new Error('Sin conexión. Sin internet se pueden cargar, editar y borrar movimientos y marcar vencimientos como pagados. Esto otro, cuando vuelva la conexión.');
+// Cambios hechos sin conexión (cifrados en el iPhone junto con lo demás)
+const CKEY='billetera_cola';
+const COLA=(()=>{let o=null;try{o=JSON.parse(ALM.getItem(CKEY)||'null')}catch(e){}return o&&o.ops?o:{n:0,ops:[],err:[]}})();
+function guardarCola(){try{ALM.setItem(CKEY,JSON.stringify(COLA))}catch(e){}estadoCola()}
+
+// Lecturas de edición (edMovs, edVencs, edTarjetas, edActivos, edListas) y escrituras
+async function post(fn,args){
+  args=args||{};
+  if(ESCRIBE[fn]){
+    if(ENCOLABLE[fn]&&(COLA.ops.length||!navigator.onLine))return encolar(fn,args);
+    if(!navigator.onLine)throw sinRedEd();
+    if(COLA.ops.length){await vaciarCola();if(COLA.ops.length)throw sinRedEd()}
+    const a=Object.assign({_id:nuevoId()},args);
+    try{const d=await enviar(fn,a);trasEscribir();return d}
+    catch(e){if(e.red&&ENCOLABLE[fn])return encolar(fn,a);if(e.red)throw sinRedEd();throw e}
+  }
+  const fresh=!!args.fresh,k=claveD(fn,args.mes);
+  if(!fresh&&k in DATOS.d&&DATOS.v[k]===DATOS.ver)return conCola(fn,DATOS.d[k]);
+  const ver=DATOS.ver;
+  try{
+    const d=await enviar(fn,args);
+    DATOS.d[k]=d;DATOS.v[k]=ver;if(!args.mes&&d&&d.mes){DATOS.d[claveD(fn,d.mes)]=d;DATOS.v[claveD(fn,d.mes)]=ver}
+    guardarDatos();return conCola(fn,d);
+  }catch(e){
+    if(e.red&&k in DATOS.d){estado('sinred');return conCola(fn,DATOS.d[k])}
+    if(e.red)e.message='Sin conexión y esta pantalla todavía no está guardada en el iPhone.';
+    throw e;
+  }
+}
+let escrituras=0,syncT=0;
+function trasEscribir(){escrituras++;DATOS.ver='w'+Date.now();guardarDatos();clearTimeout(syncT);syncT=setTimeout(()=>sincronizar(true),4000)}
+
+/* --- Cola sin conexión (igual que en la Mac) --- */
+function agregarOp(fn,args){COLA.n++;const id=args._id||nuevoId();COLA.ops.push({n:COLA.n,fn:fn,args:Object.assign({},args,{_id:id}),t:Date.now()})}
+function encolar(fn,args){
+  const ops=COLA.ops;let r={};
+  if(fn==='edMovGuardar'){
+    const f=args.fila;
+    if(f<0){const op=ops.find(o=>o.n===-f);if(op)op.args.mov=args.mov}
+    else if(f){const op=ops.find(o=>o.fn==='edMovGuardar'&&o.args.fila===f);if(op)op.args.mov=args.mov;else agregarOp(fn,args)}
+    else agregarOp(fn,args);
+    r={f:args.mov.f};
+  }else if(fn==='edMovBorrar'){
+    const f=args.fila;
+    if(f<0){const i=ops.findIndex(o=>o.n===-f);if(i>=0)ops.splice(i,1)}
+    else{let firma=args.firma;const i=ops.findIndex(o=>o.fn==='edMovGuardar'&&o.args.fila===f);if(i>=0){firma=ops[i].args.firma;ops.splice(i,1)}agregarOp(fn,{fila:f,firma:firma,_id:args._id})}
+  }else if(fn==='edVencPagado'){
+    const i=ops.findIndex(o=>o.fn==='edVencPagado'&&o.args.fila===args.fila);
+    if(i>=0)ops.splice(i,1);else agregarOp(fn,args);
+    r={movs:0};
+  }
+  S.encolado=Date.now();guardarCola();
+  if(navigator.onLine)setTimeout(vaciarCola,300);
+  return r;
+}
+let vaciando=null;
+function vaciarCola(){
+  if(vaciando)return vaciando;
+  if(!COLA.ops.length||!CFG.get('url'))return Promise.resolve();
+  vaciando=(async()=>{
+    let alguno=false;
+    while(COLA.ops.length){
+      const op=COLA.ops[0];
+      try{await enviar(op.fn,op.args);alguno=true;COLA.ops.shift();
+        if(op.fn==='edMovBorrar')COLA.ops.forEach(o=>{if(o.args.fila>op.args.fila&&/^edMov/.test(o.fn))o.args.fila--});
+      }catch(e){if(e.red)break;COLA.ops.shift();COLA.err.push(Object.assign({},op,{error:e.message}))}
+      guardarCola();
+    }
+    if(alguno){trasEscribir();toast(COLA.ops.length?'Se sincronizó una parte de los cambios':'Cambios sin conexión guardados en la planilla');redibujar()}
+    if(COLA.err.length)toast('Algunos cambios no se pudieron guardar. Mirá el aviso arriba.',true);
+  })().finally(()=>{vaciando=null;estadoCola()});
+  return vaciando;
+}
+// Lo que está en la cola se ve como si ya estuviera guardado
+function conCola(fn,d){
+  if(!COLA.ops.length||!d||(fn!=='edMovs'&&fn!=='edVencs'))return d;
+  d=JSON.parse(JSON.stringify(d));
+  if(fn==='edMovs'){
+    COLA.ops.forEach(op=>{
+      if(op.fn==='edMovGuardar'){
+        const mv=op.args.mov,fila=op.args.fila||-op.n;
+        d.items=d.items.filter(x=>x.fila!==fila);
+        if(String(mv.f).slice(0,7)===d.mes)d.items.push(Object.assign({},mv,{fila:fila,firma:op.args.firma||'',t:tipoDe(mv.cat),vc:mv.m/(mv.q||1),pend:true}));
+        const k=String(mv.f).slice(0,7);if(d.meses&&!d.meses.includes(k)){d.meses.push(k);d.meses.sort().reverse()}
+      }else if(op.fn==='edMovBorrar')d.items=d.items.filter(x=>x.fila!==op.args.fila);
+    });
+    d.items.sort((a,b)=>a.f<b.f?1:a.f>b.f?-1:(b.pend?1:0)-(a.pend?1:0)||b.fila-a.fila);
+  }else{
+    COLA.ops.forEach(op=>{if(op.fn!=='edVencPagado')return;const x=d.items.find(i=>i.fila===op.args.fila&&i.item===op.args.item);if(x){x.pagado=!!op.args.pagado;x.pend=true}});
+  }
+  return d;
+}
+const descOp=o=>o.fn==='edMovGuardar'?`${o.args.fila?'Editar':'Nuevo'}: ${o.args.mov.d} · ${money(o.args.mov.m,o.args.mov.mon)} · ${corto(o.args.mov.f)}`:o.fn==='edMovBorrar'?`Borrar el movimiento de la fila ${o.args.fila}`:`${o.args.item}: marcar ${o.args.pagado?'pagado':'pendiente'}`;
+function verErrores(){
+  if(!COLA.err.length){cerrar();return}
+  abrir(`<h2>Cambios que no se guardaron</h2><p class="info">Se hicieron sin conexión y la planilla los rechazó al sincronizar (por ejemplo porque esa fila cambió desde la Mac). Revisalos y volvé a cargarlos si hace falta.</p>${COLA.err.map((o,i)=>`<div class="row"><div class="g"><div style="white-space:normal">${esc(descOp(o))}</div><div class="sub neg" style="white-space:normal">${esc(o.error)}</div></div><button class="mini" onclick="COLA.err.splice(${i},1);guardarCola();verErrores()">Descartar</button></div>`).join('')}<div class="btns"><button class="btn pri" onclick="cerrar()">Cerrar</button><button class="btn" onclick="COLA.err=[];guardarCola();cerrar()">Descartar todos</button></div>`);
+}
+setInterval(()=>{if(COLA.ops.length&&navigator.onLine)vaciarCola()},60000);
+
+/* --- Ventana de abajo (formularios y acciones) y avisos --- */
+function abrir(h){$('#mp').innerHTML=h;$('#modal').classList.add('on');$('#modal').scrollTop=0;document.body.classList.add('fijo')}
+function cerrar(){$('#modal').classList.remove('on');S.edit=null;document.body.classList.remove('fijo')}
+function ocupado(on){document.querySelectorAll('#mp button').forEach(b=>b.disabled=on)}
+const toastT={};
+function toast(t,bad){if(!bad&&Date.now()-(S.encolado||0)<1500)t+=' · sin conexión: se guarda cuando vuelva internet';const e=$('#toast');e.textContent=t;e.className='on'+(bad?' bad':'');clearTimeout(toastT.x);toastT.x=setTimeout(()=>e.className='',bad?4500:2600)}
+// Redibuja la pantalla actual sin moverla
+function refrescar(){const y=window.scrollY;return go(S.tab,false,true).then(()=>window.scrollTo(0,y))}
+
+/* --- Helpers de formulario --- */
+const hoyYmd=()=>hoyF();
+// "1.234,56" · "1234,56" · "1234.56" -> número
+function aNum(s){s=String(s||'').trim().replace(/[^0-9,.\-]/g,'');if(!s)return NaN;
+  if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if((s.match(/\./g)||[]).length>1||/^-?\d{1,3}\.\d{3}$/.test(s))s=s.replace(/\./g,'');
+  return Number(s)}
+const aTxt=n=>n||n===0?String(n).replace('.',','):'';
+const tipoDe=cat=>{const c=S.L&&S.L.categorias.find(x=>x.n===cat);return c?c.t:''};
+function opts(list,sel,vacio){let o=vacio?`<option value="">${vacio}</option>`:'';if(sel&&!list.includes(sel))o+=`<option selected>${esc(sel)}</option>`;return o+list.map(v=>`<option ${v===sel?'selected':''}>${esc(v)}</option>`).join('')}
+function optsCat(sel){
+  const g={};S.L.categorias.forEach(c=>{(g[c.t||'Otras']=g[c.t||'Otras']||[]).push(c.n)});
+  let o='<option value="">Elegí…</option>';if(sel&&!S.L.categorias.some(c=>c.n===sel))o+=`<option selected>${esc(sel)}</option>`;
+  return o+Object.keys(g).map(t=>`<optgroup label="${esc(t)}">${g[t].map(n=>`<option ${n===sel?'selected':''}>${esc(n)}</option>`).join('')}</optgroup>`).join('');
+}
+async function listas(){if(!S.L)S.L=await post('edListas');return S.L}
+const errF=t=>{const e=$('#fErr');if(e)e.textContent=t};
+
+/* ---------- Movimientos ---------- */
+const movDe=fila=>S.mov&&S.mov.items.find(x=>x.fila===fila);
+async function formMov(fila){
+  try{await listas()}catch(e){toast(e.message,true);return}
+  const x=fila?movDe(fila):null;S.edit=x;
+  const v=x||{f:S.ult.f||hoyYmd(),d:'',m:'',mon:S.ult.mon||'ARS',c:S.ult.c||'',cat:'',q:1,ex:false};
+  abrir(`<h2>${x?'Editar movimiento':'Nuevo movimiento'}</h2><form id="fm" onsubmit="event.preventDefault();guardarMov(false)">
+  <label>Monto<div class="mrow"><input id="fM" inputmode="decimal" placeholder="0,00" value="${esc(aTxt(v.m))}" autocomplete="off"><select id="fMon">${opts(S.L.monedas,v.mon)}</select></div></label>
+  <label>Descripción<input id="fD" value="${esc(v.d)}" maxlength="200" autocomplete="off" autocapitalize="sentences"></label>
+  <label>Categoría<select id="fCat">${optsCat(v.cat)}</select></label>
+  <label>Cuenta<select id="fC">${opts(S.L.cuentas,v.c,'Elegí…')}</select></label>
+  <div class="dos"><label>Fecha<input type="date" id="fF" value="${esc(v.f)}"></label><label>Cuotas<input type="number" id="fQ" inputmode="numeric" min="1" max="120" step="1" value="${v.q||1}"></label></div>
+  <label class="ck"><input type="checkbox" id="fEx" ${v.ex?'checked':''}>Excluir del saldo</label>
+  <div class="info" id="fInfo"></div><div class="err" id="fErr"></div>
+  <div class="btns"><button class="btn pri">Guardar</button>${x?'':'<button type="button" class="btn" onclick="guardarMov(true)">Guardar y cargar otro</button>'}${x?`<button type="button" class="btn del" onclick="borrarMov(${x.fila})">Borrar movimiento</button>`:''}<button type="button" class="btn" onclick="cerrar()">Cancelar</button></div></form>`);
+  ['fM','fQ','fCat','fMon'].forEach(id=>$('#'+id).addEventListener('input',infoMov));
+  infoMov();
+}
+function infoMov(){
+  const t=tipoDe($('#fCat').value),q=parseInt($('#fQ').value)||1,m=aNum($('#fM').value),mon=$('#fMon').value;
+  const p=[];if(t)p.push(`Se registra como <b>${esc(t)}</b>`);
+  if(q>1&&m>0)p.push(`${q} cuotas de ${money(m/q,mon)}`);
+  p.push('el banco se completa solo');
+  $('#fInfo').innerHTML=p.join(' · ');
+}
+function datosMov(){
+  const mov={f:$('#fF').value,d:$('#fD').value.trim(),m:aNum($('#fM').value),mon:$('#fMon').value,c:$('#fC').value,cat:$('#fCat').value,q:parseInt($('#fQ').value)||1,ex:$('#fEx').checked};
+  if(!isFinite(mov.m)||mov.m===0)throw new Error('Revisá el monto (por ejemplo 12.500,50)');
+  if(!mov.d)throw new Error('Falta la descripción');
+  if(!mov.cat)throw new Error('Elegí la categoría');
+  if(!mov.c)throw new Error('Elegí la cuenta');
+  if(!mov.f)throw new Error('Falta la fecha');
+  if(mov.q<1||mov.q>120)throw new Error('Cuotas: entre 1 y 120');
+  return mov;
+}
+async function guardarMov(otro){
+  let mov;try{mov=datosMov()}catch(e){errF(e.message);return}
+  const x=S.edit;errF('');ocupado(true);
+  try{
+    const r=await post('edMovGuardar',x?{fila:x.fila,firma:x.firma,mov:mov}:{mov:mov});
+    S.ult={f:mov.f,c:mov.c,mon:mov.mon};
+    toast(x?'Movimiento actualizado':'Movimiento agregado');
+    if(otro){ocupado(false);$('#fD').value='';$('#fM').value='';$('#fQ').value=1;$('#fEx').checked=false;$('#fCat').value='';infoMov();$('#modal').scrollTop=0}
+    else cerrar();
+    if(S.tab==='movs'){S.mes=(r&&r.f||mov.f).slice(0,7);S.dia=r&&r.f||mov.f}
+    refrescar();
+  }catch(e){ocupado(false);errF(e.message)}
+}
+function borrarMov(fila){
+  const x=movDe(fila);if(!x)return;S.edit=x;
+  abrir(`<h2>¿Borrar este movimiento?</h2><div class="card" style="background:#12161a"><div class="row" style="padding:0"><div class="g"><div>${esc(x.d)}</div><div class="sub">${esc(x.f?diaTxt(x.f):'')} · ${esc(x.cat)} · ${esc(x.c)}</div></div><div class="r">${money(x.m,x.mon)}</div></div></div>
+  <p class="info">Se borra la fila de la planilla. Queda una copia en “Billetera App – Registro” por si hay que volver a cargarlo.</p><div class="err" id="fErr"></div>
+  <div class="btns"><button class="btn del" onclick="confirmarBorrar()">Borrar</button><button class="btn" onclick="cerrar()">Cancelar</button></div>`);
+}
+async function confirmarBorrar(){
+  const x=S.edit;ocupado(true);
+  try{await post('edMovBorrar',{fila:x.fila,firma:x.firma});cerrar();toast('Movimiento borrado');refrescar()}
+  catch(e){ocupado(false);errF(e.message)}
+}
+
+/* ---------- Vencimientos ---------- */
+function vVencEd(){
+  const d=S.ven,pend=d.items.filter(x=>!x.pagado),pag=d.items.filter(x=>x.pagado);
+  const tot=pend.reduce((a,x)=>({ars:a.ars+x.ars,usd:a.usd+x.usd}),{ars:0,usd:0});
+  let h=`<div class="hero"><small>Pendiente de pago</small><b>${money(tot.ars)}</b>${tot.usd?`<div class="usd">${money(tot.usd,'USD')}</div>`:''}</div>`;
+  h+=pend.length?`<div class="card"><h2>Pendientes</h2>${pend.map(filaV).join('')}</div>`:'<div class="empty"><b>Todo pago</b>No hay vencimientos pendientes.</div>';
+  if(pag.length)h+=`<div class="card"><details${S.verPag?' open':''} ontoggle="S.verPag=this.open"><summary>Pagados (${pag.length}) ›</summary>${pag.map(filaV).join('')}</details></div>`;
+  h+=`<button class="btn add" onclick="formVencNuevo()">+ Nuevo vencimiento</button><p class="sub" style="text-align:center;margin-top:10px">Tocá el interruptor para marcar pagado (carga el pago en Movimientos). Tocá el vencimiento para editarlo.</p>`;
+  return h;
+}
+function filaV(x){
+  const late=!x.pagado&&x.dias!=null&&x.dias<0,soon=!x.pagado&&x.dias!=null&&x.dias>=0&&x.dias<=3;
+  const tag=x.pagado?'':late?'<span class="tag red">Vencido</span>':soon?`<span class="tag blue">${enDias(x.dias)}</span>`:'';
+  const sub=[x.cat,x.pagado||late||soon||x.dias==null?'':enDias(x.dias)].filter(Boolean).join(' · ');
+  return `<div class="row tap0" onclick="accVenc(${x.fila})"><div class="ic${late?' late':''}" style="font-size:12px;text-align:center;line-height:1.1">${x.f?esc(corto(x.f)):'—'}</div><div class="g"><div>${esc(x.item)}${tag}${x.pend?'<span class="tag blue">Sin sincronizar</span>':''}</div><div class="sub">${esc(sub)}</div></div><div class="r">${monto(x.ars,x.usd)}</div><button class="sw ${x.pagado?'on':''}" aria-label="${x.pagado?'Marcar pendiente':'Marcar pagado'}" onclick="event.stopPropagation();pagado(${x.fila},this)"></button></div>`;
+}
+const vencDe=fila=>S.ven.items.find(i=>i.fila===fila);
+function accVenc(fila){
+  const x=vencDe(fila);if(!x)return;S.edit=x;
+  const edit=x.ed.f||x.ed.ars||x.ed.usd;
+  abrir(`<h2>${esc(x.item)}</h2><p class="info" style="margin-top:-4px">${esc(x.cat)}${x.f?' · vence '+esc(corto(x.f)):''} · ${x.pagado?'pagado':'pendiente'}</p><div class="btns">
+  ${edit?`<button class="btn pri" onclick="formVenc(${fila})">Editar fecha y monto</button>`:'<p class="sub" style="text-align:center">La fecha y el monto se calculan solos (tarjeta o préstamo).</p>'}
+  ${x.pagado&&x.ed.f?`<button class="btn" onclick="proximoVenc(${fila},this)">Pasar al mes siguiente</button>`:''}
+  <button class="btn del" onclick="borrarVenc(${fila})">Borrar vencimiento</button><button class="btn" onclick="cerrar()">Cancelar</button></div>
+  ${x.pagado&&x.ed.f?'<p class="info">“Mes siguiente” lo deja pendiente con la misma fecha del mes que viene. El pago de este mes queda en Movimientos.</p>':''}`);
+}
+async function recargarVencs(){try{S.ven=await post('edVencs');if(S.tab==='venc')$('#view').innerHTML=vVenc('venc')}catch(e){toast(e.message,true)}}
+async function proximoVenc(fila,btn){
+  const x=vencDe(fila);if(!x)return;ocupado(true);
+  try{const r=await post('edVencProximo',{fila:fila,item:x.item});cerrar();await recargarVencs();toast(`${x.item}: pasó al ${corto(r.f)}. Ajustá el monto si cambió`);setTimeout(()=>formVenc(fila),400)}
+  catch(e){ocupado(false);toast(e.message,true)}
+}
+async function pagado(fila,btn){
+  const x=vencDe(fila);if(!x)return;
+  btn.disabled=true;btn.classList.toggle('on',!x.pagado);
+  try{const r=await post('edVencPagado',{fila:fila,item:x.item,pagado:!x.pagado});toast(x.pagado?`${x.item}: pendiente · el pago anterior queda en Movimientos`:`${x.item}: pagado${r&&r.movs?' · se cargó en Movimientos (Caja Ahorro)':''}`);await recargarVencs()}
+  catch(e){btn.disabled=false;btn.classList.toggle('on',x.pagado);toast(e.message,true)}
+}
+function formVenc(fila){
+  const x=vencDe(fila);if(!x)return;S.edit=x;
+  abrir(`<h2>${esc(x.item)}</h2><form onsubmit="event.preventDefault();guardarVenc()">
+  <label>Fecha de vencimiento<input type="date" id="vF" value="${esc(x.f)}" ${x.ed.f?'':'disabled'}></label>
+  <div class="dos"><label>Pesos<input id="vA" inputmode="decimal" value="${esc(aTxt(x.ars||''))}" placeholder="0,00" ${x.ed.ars?'':'disabled'} autocomplete="off"></label>
+  <label>Dólares<input id="vU" inputmode="decimal" value="${esc(aTxt(x.usd||''))}" placeholder="0,00" ${x.ed.usd?'':'disabled'} autocomplete="off"></label></div>
+  <div class="info">${esc(x.cat)}${!x.ed.f||!x.ed.ars||!x.ed.usd?' · los campos grises se calculan solos':''}</div><div class="err" id="fErr"></div>
+  <div class="btns"><button class="btn pri">Guardar</button><button type="button" class="btn" onclick="cerrar()">Cancelar</button></div></form>`);
+}
+async function guardarVenc(){
+  const x=S.edit,a={fila:x.fila,item:x.item,firma:x.firma};
+  const num=(id,nombre)=>{const s=$(id).value.trim();if(!s)return '';const n=aNum(s);if(!isFinite(n)||n<0)throw new Error('Revisá '+nombre);return n};
+  try{
+    if(x.ed.f&&$('#vF').value!==x.f){if(!$('#vF').value)throw new Error('Falta la fecha');a.f=$('#vF').value}
+    if(x.ed.ars){const n=num('#vA','el monto en pesos');if(n!==(x.ars||''))a.ars=n}
+    if(x.ed.usd){const n=num('#vU','el monto en dólares');if(n!==(x.usd||''))a.usd=n}
+  }catch(e){errF(e.message);return}
+  if(a.f===undefined&&a.ars===undefined&&a.usd===undefined){cerrar();return}
+  ocupado(true);
+  try{await post('edVencGuardar',a);cerrar();toast('Vencimiento actualizado');await recargarVencs()}
+  catch(e){ocupado(false);errF(e.message)}
+}
+async function formVencNuevo(){
+  try{await listas()}catch(e){toast(e.message,true);return}
+  const cats=[...new Set(S.ven.items.map(i=>i.cat).filter(Boolean))].sort();S.edit=null;
+  abrir(`<h2>Nuevo vencimiento</h2><form onsubmit="event.preventDefault();guardarVencNuevo()">
+  <label>Ítem<input id="nI" list="dlTj" maxlength="80" autocomplete="off" placeholder="Ej.: Internet, Seguro del auto"></label>
+  <label>Categoría<input id="nC" list="dlCat" autocomplete="off" placeholder="Ej.: Servicios"></label>
+  <label>Fecha de vencimiento<input type="date" id="vF" value="${hoyYmd()}"></label>
+  <div class="dos"><label>Pesos<input id="vA" inputmode="decimal" placeholder="0,00" autocomplete="off"></label><label>Dólares<input id="vU" inputmode="decimal" placeholder="0,00" autocomplete="off"></label></div>
+  <datalist id="dlCat">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist><datalist id="dlTj">${S.L.cuentas.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+  <div class="info">Si el ítem se llama igual que una tarjeta, la fecha y el monto se toman solos de la pestaña Tarjetas.</div><div class="err" id="fErr"></div>
+  <div class="btns"><button class="btn pri">Agregar</button><button type="button" class="btn" onclick="cerrar()">Cancelar</button></div></form>`);
+  $('#nI').addEventListener('input',()=>{const t=S.L.cuentas.includes($('#nI').value.trim());['vF','vA','vU'].forEach(id=>$('#'+id).disabled=t);if(t&&!$('#nC').value)$('#nC').value='Tarjeta de Crédito'});
+}
+async function guardarVencNuevo(){
+  const a={item:$('#nI').value.trim(),cat:$('#nC').value.trim()};
+  const tarjeta=$('#vF').disabled;
+  try{
+    if(!a.item)throw new Error('Falta el ítem');if(!a.cat)throw new Error('Falta la categoría');
+    if(!tarjeta){
+      a.f=$('#vF').value;if(!a.f)throw new Error('Falta la fecha');
+      const n=id=>{const s=$(id).value.trim();if(!s)return '';const v=aNum(s);if(!isFinite(v)||v<0)throw new Error('Revisá el monto');return v};
+      a.ars=n('#vA');a.usd=n('#vU');if(a.ars===''&&a.usd==='')throw new Error('Poné el monto en pesos o en dólares');
+    }
+  }catch(e){errF(e.message);return}
+  ocupado(true);
+  try{await post('edVencNuevo',a);cerrar();toast('Vencimiento agregado');await recargarVencs()}
+  catch(e){ocupado(false);errF(e.message)}
+}
+function borrarVenc(fila){
+  const x=vencDe(fila);if(!x)return;S.edit=x;
+  abrir(`<h2>¿Borrar este vencimiento?</h2><div class="card" style="background:#12161a"><div class="row" style="padding:0"><div class="g"><div>${esc(x.item)}</div><div class="sub">${esc(x.cat)}${x.f?' · vence '+esc(corto(x.f)):''}</div></div><div class="r">${monto(x.ars,x.usd)}</div></div></div>
+  <p class="info">Se borra la fila de la pestaña Vencimientos. Queda una copia en “Billetera App – Registro”.</p><div class="err" id="fErr"></div>
+  <div class="btns"><button class="btn del" onclick="confirmarBorrarVenc()">Borrar</button><button class="btn" onclick="cerrar()">Cancelar</button></div>`);
+}
+async function confirmarBorrarVenc(){
+  const x=S.edit;ocupado(true);
+  try{await post('edVencBorrar',{fila:x.fila,item:x.item,firma:x.firma});cerrar();toast('Vencimiento borrado');await recargarVencs()}
+  catch(e){ocupado(false);errF(e.message)}
+}
+
+/* ---------- Tarjetas (fechas) ---------- */
+const TJC=[['cant','Cierre anterior'],['cierre','Cierre actual'],['venc','Vencimiento'],['pcierre','Próximo cierre'],['pvenc','Próximo vencimiento']];
+async function formTarjN(n){
+  try{if(!S.tj)S.tj=await post('edTarjetas')}catch(e){toast(e.message,true);return}
+  const t=S.tj.items.find(i=>i.n===n);if(!t){toast('No encuentro esa tarjeta en la pestaña Tarjetas',true);return}S.edit=t;
+  abrir(`<h2>${esc(t.n)}</h2><form onsubmit="event.preventDefault();guardarTarj()">
+  ${TJC.map(c=>`<label>${c[1]}${t.ed[c[0]]?'':' (automático)'}<input type="date" id="t_${c[0]}" value="${esc(t[c[0]])}" ${t.ed[c[0]]?'':'disabled'}></label>`).join('')}
+  <div class="info">${esc(t.banco)} · Cargá las fechas que trae el resumen. Al cambiar el cierre o el cierre anterior, la planilla recalcula el resumen sola.</div><div class="err" id="fErr"></div>
+  <div class="btns"><button class="btn pri">Guardar</button><button type="button" class="btn" onclick="cerrar()">Cancelar</button></div></form>`);
+}
+async function guardarTarj(){
+  const t=S.edit,campos={};
+  TJC.forEach(c=>{const e=$('#t_'+c[0]);if(!e.disabled&&e.value!==t[c[0]])campos[c[0]]=e.value});
+  if(!Object.keys(campos).length){cerrar();return}
+  if(campos.cierre===''||campos.venc===''){errF('El cierre y el vencimiento actuales no pueden quedar vacíos');return}
+  ocupado(true);
+  try{await post('edTarjetaGuardar',{fila:t.fila,n:t.n,firma:t.firma,campos:campos});cerrar();toast('Tarjeta actualizada');S.tj=null;refrescar()}
+  catch(e){ocupado(false);errF(e.message)}
+}
+
+/* ---------- Activos ---------- */
+const pctTna=n=>n===''||n==null?'':(Math.round(n*10000)/100).toString().replace('.',',')+'%';
+async function actDe(n){if(!S.act)S.act=await post('edActivos');return S.act.items.find(i=>i.n===n)}
+async function accAct(n){
+  let x;try{x=await actDe(n)}catch(e){toast(e.message,true);return}
+  if(!x){toast('No encuentro ese activo en la pestaña Activos',true);return}S.edit=x;
+  abrir(`<h2>${esc(x.n)}</h2><p class="info" style="margin-top:-4px">${esc(x.tipo)}${x.cant!==''?' · '+x.cant.toLocaleString('es-AR',{maximumFractionDigits:4})+' u.':''}${x.pa!==''?' · precio '+money(x.pa,x.mon)+(x.ed.pa?' (manual)':''):''}</p>
+  <div class="btns"><button class="btn pri" onclick="formAporte(${x.fila},'Aporte')">Aporte</button><button class="btn" onclick="formAporte(${x.fila},'Retiro')">Retiro</button><button class="btn" onclick="formAct(${x.fila})">Editar datos</button><button class="btn" onclick="cerrar()">Cancelar</button></div>`);
+}
+async function formAct(fila){
+  try{if(!S.act)S.act=await post('edActivos')}catch(e){toast(e.message,true);return}
+  const x=fila?S.act.items.find(i=>i.fila===fila):null;S.edit=x;
+  const v=x||{n:'',tipo:'',cant:'',pc:'',pa:'',ini:hoyYmd(),venc:'',tna:'',mon:'ARS',est:'Activo',ed:{n:true,tipo:true,cant:true,pc:true,pa:false,ini:true,venc:true,tna:true,mon:true,est:true}};
+  const dis=k=>v.ed[k]?'':'disabled';
+  abrir(`<h2>${x?esc(x.n):'Nuevo activo'}</h2><form onsubmit="event.preventDefault();guardarAct()">
+  ${x?'':`<label>Nombre<input id="aN" maxlength="60" autocomplete="off" autocapitalize="characters" placeholder="Ej.: AL30, PF Banco del Sol"></label>`}
+  <div class="dos"><label>Tipo<select id="aT" ${dis('tipo')}>${opts(S.act.tipos,v.tipo,'Elegí…')}</select></label><label>Moneda<select id="aM" ${dis('mon')}>${opts(['ARS','USD'],v.mon)}</select></label></div>
+  <div class="dos"><label>Cantidad<input id="aC" inputmode="decimal" value="${esc(aTxt(v.cant))}" ${dis('cant')} autocomplete="off"></label><label>Precio de compra<input id="aPC" inputmode="decimal" value="${esc(aTxt(v.pc))}" ${dis('pc')} autocomplete="off"></label></div>
+  <label>Precio actual${x&&!v.ed.pa?' (automático)':''}<input id="aPA" inputmode="decimal" value="${esc(aTxt(v.pa))}" ${dis('pa')} autocomplete="off"></label>
+  <div class="dos"><label>Inicio<input type="date" id="aI" value="${esc(v.ini)}" ${dis('ini')}></label><label>Vencimiento<input type="date" id="aV" value="${esc(v.venc)}" ${dis('venc')}></label></div>
+  <div class="dos"><label>TNA %<input id="aTNA" inputmode="decimal" value="${v.tna===''?'':esc(aTxt(Math.round(v.tna*10000)/100))}" placeholder="Ej.: 23" ${dis('tna')} autocomplete="off"></label><label>Estado<select id="aE" ${dis('est')}>${opts(['Activo','Cerrado'],v.est)}</select></label></div>
+  <div class="info">${x?'El nombre no se cambia porque los aportes y retiros lo usan para sumarse.':'Capital, rendimiento, días y TEA se calculan solos. El precio actual lo completa el script de precios.'}</div><div class="err" id="fErr"></div>
+  <div class="btns"><button class="btn pri">${x?'Guardar':'Agregar'}</button><button type="button" class="btn" onclick="cerrar()">Cancelar</button></div></form>`);
+}
+async function guardarAct(){
+  const x=S.edit,a={};
+  try{
+    const num=(id,nombre)=>{const s=$(id).value.trim();if(!s)return '';const n=aNum(s);if(!isFinite(n)||n<0)throw new Error('Revisá '+nombre);return n};
+    const campos={tipo:()=>$('#aT').value,cant:()=>num('#aC','la cantidad'),pc:()=>num('#aPC','el precio de compra'),pa:()=>num('#aPA','el precio actual'),mon:()=>$('#aM').value,ini:()=>$('#aI').value,venc:()=>$('#aV').value,tna:()=>num('#aTNA','la TNA'),est:()=>$('#aE').value};
+    const ids={tipo:'#aT',cant:'#aC',pc:'#aPC',pa:'#aPA',mon:'#aM',ini:'#aI',venc:'#aV',tna:'#aTNA',est:'#aE'};
+    Object.keys(campos).forEach(k=>{if($(ids[k]).disabled)return;const val=campos[k]();
+      if(x){const prev=k==='tna'?(x.tna===''?'':Math.round(x.tna*10000)/100):x[k];if(val===prev)return}else if(val===''&&k!=='est')return;
+      a[k]=val});
+    if(!x){a.n=$('#aN').value.trim();if(!a.n)throw new Error('Falta el nombre');if(!a.tipo)throw new Error('Elegí el tipo')}
+  }catch(e){errF(e.message);return}
+  if(x&&!Object.keys(a).length){cerrar();return}
+  ocupado(true);
+  try{await post('edActivoGuardar',x?{fila:x.fila,n:x.n,firma:x.firma,act:a}:{act:a});cerrar();toast(x?'Activo actualizado':'Activo agregado');S.act=null;refrescar()}
+  catch(e){ocupado(false);errF(e.message)}
+}
+async function formAporte(fila,tipo){
+  try{await listas();if(!S.act)S.act=await post('edActivos')}catch(e){toast(e.message,true);return}
+  const x=S.act.items.find(i=>i.fila===fila);if(!x)return;S.edit=x;
+  const cuentas=S.L.cuentas;
+  abrir(`<h2>${tipo} · ${esc(x.n)}</h2><form onsubmit="event.preventDefault();guardarAporte('${tipo}')">
+  <label>Monto (${esc(x.mon||'ARS')})<input id="pM" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+  <label>Cuenta<select id="pC">${opts(cuentas,S.ult.c&&cuentas.includes(S.ult.c)?S.ult.c:(cuentas.find(c=>/caja/i.test(c))||''),'Elegí…')}</select></label>
+  <label>Fecha<input type="date" id="pF" value="${hoyYmd()}"></label>
+  <div class="info">Se carga en Movimientos como “${tipo} ${esc(x.n)}”, categoría Inversiones. La planilla lo suma solo al activo.</div><div class="err" id="fErr"></div>
+  <div class="btns"><button class="btn pri">Cargar ${tipo.toLowerCase()}</button><button type="button" class="btn" onclick="cerrar()">Cancelar</button></div></form>`);
+}
+async function guardarAporte(tipo){
+  const x=S.edit,m=aNum($('#pM').value),c=$('#pC').value,f=$('#pF').value;
+  if(!isFinite(m)||m<=0){errF('Revisá el monto');return}
+  if(!c){errF('Elegí la cuenta');return}
+  if(!f){errF('Falta la fecha');return}
+  const cat=S.L.categorias.find(k=>/^inversiones$/i.test(k.n));
+  if(!cat){errF('No encuentro la categoría Inversiones en la pestaña Categorías');return}
+  ocupado(true);
+  try{await post('edMovGuardar',{mov:{f:f,d:tipo+' '+x.n,m:m,mon:x.mon||'ARS',c:c,cat:cat.n,q:1,ex:false}});S.ult.c=c;cerrar();toast(tipo+' cargado');S.act=null;refrescar()}
+  catch(e){ocupado(false);errF(e.message)}
+}
+
+/* ---------- Seguridad (Configuración) ---------- */
+async function cardSeguridad(){
+  const el=$('#seg');if(!el||!window.Candado)return;
+  const bio=Candado.bioNombre(),hay=Candado.hayBio(),puede=await Candado.bioDisponible();
+  el.innerHTML=`<h2>Seguridad de este iPhone</h2>
+  <div class="kv"><span>Bloqueo con PIN</span>Activo</div>
+  <div class="kv"><span>${bio}</span>${hay?'Activo':puede?'Apagado':'No disponible'}</div>
+  <div class="kv"><span>Lo guardado en el iPhone</span>Cifrado</div>
+  <div class="kv"><span>Modo</span>${ED()?'Lectura y edición':'Solo lectura (clave vieja)'}</div>
+  <div class="btns" style="margin-top:12px">${puede?`<button class="btn" onclick="bioOnOff(this)">${hay?'Apagar '+bio:'Usar '+bio}</button>`:''}
+  <button class="btn" onclick="Candado.cambiarPin()">Cambiar PIN</button><button class="btn" onclick="Candado.bloquear()">Bloquear ahora</button>
+  <button class="btn del" onclick="borrarDispositivo()">Borrar todo lo guardado en este iPhone</button></div>
+  <p class="sub" style="margin-top:10px">Se bloquea solo después de 3 minutos en segundo plano. 10 PIN equivocados seguidos borran lo guardado (la planilla no se toca).</p>`;
+}
+async function bioOnOff(b){
+  b.disabled=true;
+  try{if(Candado.hayBio()){await Candado.desactivarBio();toast(Candado.bioNombre()+' apagado')}else{await Candado.activarBio();toast(Candado.bioNombre()+' activado')}}
+  catch(e){toast(e.name==='NotAllowedError'?'Cancelado':(e.message||'No se pudo'),true)}
+  cardSeguridad();
+}
+function borrarDispositivo(){
+  abrir(`<h2>¿Borrar todo lo guardado en este iPhone?</h2><p class="info">Se borran la URL, la clave, el PIN y los datos descargados${COLA.ops.length?`, y <b class="neg">${COLA.ops.length} cambios sin sincronizar</b>`:''}. La planilla no se toca. Después volvés a configurar la app.</p>
+  <div class="btns"><button class="btn del" onclick="Candado.borrarTodo()">Borrar</button><button class="btn" onclick="cerrar()">Cancelar</button></div>`);
+}
+
+// Movimientos: con la clave del iPhone vienen con número de fila para poder editarlos
+const leerMovs=(mes,fr)=>ED()?post('edMovs',{mes:mes,fresh:fr}):run('App_movimientos',mes,fr);
+
+nav();estadoCola();
+if(ED()&&COLA.ops.length&&navigator.onLine)setTimeout(vaciarCola,1500);
 if(CFG.get('url')&&CFG.get('key')){go('inicio');sincronizar();if(!navigator.onLine)estado('sinred')}else config();
 // La app queda guardada en el iPhone para abrir sin conexión (sw.js)
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 </script>
+<script>Candado.iniciar({app:'billetera',prefijo:'billetera_',minutos:3,nombre:'iPhone'});</script>
 </body>
 </html>

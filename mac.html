@@ -226,7 +226,9 @@ circle.tap:hover{stroke-width:24}
 <div id="modal" onmousedown="if(event.target===this)cerrar()"><div class="p" id="mp"></div></div>
 <div id="toast"></div>
 
-<script>
+<script src="candado.js"></script>
+<!-- El código de la app corre recién cuando se desbloquea con el PIN o Touch ID (candado.js) -->
+<script type="text/plain" id="app-js">
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=(n,m)=>(n<0?'−':'')+(m==='USD'?'US$ ':'$')+Math.abs(n).toLocaleString('es-AR',{maximumFractionDigits:m==='USD'?2:0});
@@ -236,7 +238,7 @@ const diaTxt=f=>{const p=f.split('-');return new Date(p[0],p[1]-1,p[2]).toLocale
 const corto=f=>{const p=f.split('-');return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('es-AR',{day:'numeric',month:'short'})};
 
 /* ---------- Conexión: todo por POST con la clave de EDICIÓN (guardada solo en esta Mac) ---------- */
-const CFG={get(k){try{return localStorage.getItem('billeteramac_'+k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem('billeteramac_'+k,v)}catch(e){}}};
+const CFG={get(k){try{return ALM.getItem('billeteramac_'+k)||''}catch(e){return ''}},set(k,v){try{ALM.setItem('billeteramac_'+k,v)}catch(e){}}};
 /* ---------- Datos guardados en esta Mac y cambios sin conexión (Fase 8) ----------
    Lecturas: se muestra al instante lo guardado (si es de la última huella de la planilla)
    y el paquete se actualiza en segundo plano.
@@ -244,14 +246,14 @@ const CFG={get(k){try{return localStorage.getItem('billeteramac_'+k)||''}catch(e
    hacer sin red: quedan en una cola en esta Mac y se mandan solos cuando vuelve internet.
    Cada cambio lleva un id: si la red se corta después de guardar, no se duplica. */
 const DKEY='billeteramac_datos',CKEY='billeteramac_cola';
-const DATOS=(()=>{let o=null;try{o=JSON.parse(localStorage.getItem(DKEY)||'null')}catch(e){}return o&&o.d&&o.v?o:{ver:'',t:0,d:{},v:{}}})();
-const COLA=(()=>{let o=null;try{o=JSON.parse(localStorage.getItem(CKEY)||'null')}catch(e){}return o&&o.ops?o:{n:0,ops:[],err:[]}})();
+const DATOS=(()=>{let o=null;try{o=JSON.parse(ALM.getItem(DKEY)||'null')}catch(e){}return o&&o.d&&o.v?o:{ver:'',t:0,d:{},v:{}}})();
+const COLA=(()=>{let o=null;try{o=JSON.parse(ALM.getItem(CKEY)||'null')}catch(e){}return o&&o.ops?o:{n:0,ops:[],err:[]}})();
 let guardarT=0;
 function guardarDatos(){clearTimeout(guardarT);guardarT=setTimeout(()=>{
-  try{localStorage.setItem(DKEY,JSON.stringify(DATOS))}
-  catch(e){Object.keys(DATOS.d).forEach(k=>{if(DATOS.v[k]!==DATOS.ver){delete DATOS.d[k];delete DATOS.v[k]}});try{localStorage.setItem(DKEY,JSON.stringify(DATOS))}catch(e2){}}
+  try{ALM.setItem(DKEY,JSON.stringify(DATOS))}
+  catch(e){Object.keys(DATOS.d).forEach(k=>{if(DATOS.v[k]!==DATOS.ver){delete DATOS.d[k];delete DATOS.v[k]}});try{ALM.setItem(DKEY,JSON.stringify(DATOS))}catch(e2){}}
 },300)}
-function guardarCola(){try{localStorage.setItem(CKEY,JSON.stringify(COLA))}catch(e){}estadoCola()}
+function guardarCola(){try{ALM.setItem(CKEY,JSON.stringify(COLA))}catch(e){}estadoCola()}
 const claveD=(fn,mes)=>fn+'|'+(mes||'');
 const nuevoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 const ESCRIBE={edMovGuardar:1,edMovBorrar:1,edVencPagado:1,edVencProximo:1,edVencGuardar:1,edVencNuevo:1,edVencBorrar:1,edTarjetaGuardar:1,edActivoGuardar:1,analisisIA:1};
@@ -418,10 +420,11 @@ function nav(){
 }
 function config(){
   S.tab='config';nav();$('#ttl').textContent='Configuración';$('#acts').innerHTML='';$('#view').className='';
-  $('#view').innerHTML=`<div class="card"><h2>Conexión</h2><p class="sub" style="margin-bottom:14px">Pegá la URL de la implementación de Apps Script (la misma del iPhone, termina en /exec) y la <b>clave de edición</b> que generó App_crearClaveEdicion. La clave del iPhone acá no sirve. Quedan guardadas solo en esta Mac.</p>
+  $('#view').innerHTML=`<div class="card"><h2>Conexión</h2><p class="sub" style="margin-bottom:14px">Pegá la URL de la implementación de Apps Script (la misma del iPhone, termina en /exec) y la <b>clave de edición</b> que generó App_crearClaveEdicion. La clave del iPhone acá no sirve. Quedan guardadas cifradas, solo en esta Mac.</p>
   <div class="fg"><label class="s2">URL<input id="cu" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(CFG.get('url'))}" autocomplete="off" spellcheck="false"></label>
   <label class="s2">Clave de edición<input id="ck" type="password" value="${esc(CFG.get('key'))}" autocomplete="off"></label></div>
-  <div class="btns"><button class="btn pri" onclick="CFG.set('url',$('#cu').value.trim());CFG.set('key',$('#ck').value.trim());S.L=null;go('inicio',true)">Guardar y abrir</button></div></div>`;
+  <div class="btns"><button class="btn pri" onclick="CFG.set('url',$('#cu').value.trim());CFG.set('key',$('#ck').value.trim());S.L=null;go('inicio',true)">Guardar y abrir</button></div></div><div class="card" id="seg" style="margin-top:14px"></div>`;
+  cardSeguridad();
 }
 const toastT={};
 function toast(t,bad){if(!bad&&Date.now()-(S.encolado||0)<1500)t+=' · sin conexión: se guarda en la planilla cuando vuelva internet';const e=$('#toast');e.textContent=t;e.className='on'+(bad?' bad':'');clearTimeout(toastT.x);toastT.x=setTimeout(()=>e.className='',bad?4500:2200)}
@@ -1276,9 +1279,30 @@ document.addEventListener('keydown',e=>{
   if(!enForm&&!$('#modal').classList.contains('on')&&(S.tab==='movs'||S.tab==='venc')&&(e.key==='n'||e.key==='N')&&!e.metaKey&&!e.ctrlKey){e.preventDefault();S.tab==='movs'?formMov():formVencNuevo()}
 });
 
+/* ---------- Seguridad de esta Mac (candado.js) ---------- */
+async function cardSeguridad(){
+  const el=$('#seg');if(!el||!window.Candado)return;
+  const bio=Candado.bioNombre(),hay=Candado.hayBio(),puede=await Candado.bioDisponible();
+  el.innerHTML=`<h2>Seguridad de esta Mac</h2>
+  <div class="kv"><span>Bloqueo con PIN</span>Activo</div><div class="kv"><span>${bio}</span>${hay?'Activo':puede?'Apagado':'No disponible'}</div><div class="kv"><span>Lo guardado en esta Mac (clave, datos, cambios sin conexión)</span>Cifrado</div>
+  <p class="sub" style="margin-top:10px">Se bloquea sola después de 30 minutos en segundo plano. 10 PIN equivocados seguidos borran lo guardado en esta Mac (la planilla no se toca).</p>
+  <div class="btns">${puede?`<button class="btn" onclick="bioOnOff(this)">${hay?'Apagar '+bio:'Usar '+bio}</button>`:''}<button class="btn" onclick="Candado.cambiarPin()">Cambiar PIN</button><button class="btn" onclick="Candado.bloquear()">Bloquear ahora</button><button class="btn del" onclick="borrarDispositivo()">Borrar lo guardado en esta Mac</button></div>`;
+}
+async function bioOnOff(b){
+  b.disabled=true;
+  try{if(Candado.hayBio()){await Candado.desactivarBio();toast(Candado.bioNombre()+' apagado')}else{await Candado.activarBio();toast(Candado.bioNombre()+' activado')}}
+  catch(e){toast(e.name==='NotAllowedError'?'Cancelado':(e.message||'No se pudo'),true)}
+  cardSeguridad();
+}
+function borrarDispositivo(){
+  abrir(`<h2>¿Borrar todo lo guardado en esta Mac?</h2><p class="info">Se borran la URL, la clave, el PIN y los datos descargados${COLA.ops.length?`, y <b class="neg">${COLA.ops.length} cambios sin sincronizar</b>`:''}. La planilla no se toca. Después volvés a configurar la app.</p>
+  <div class="btns"><button class="btn" onclick="cerrar()">Cancelar</button><button class="btn del" onclick="Candado.borrarTodo()">Borrar</button></div>`);
+}
+
 nav();estadoCola();
 if(CFG.get('url')&&CFG.get('key')){go('inicio');sincronizar();if(!navigator.onLine)estado('sinred')}else config();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
+<script>Candado.iniciar({app:'billeteramac',prefijo:'billeteramac_',minutos:30,nombre:'Mac'});</script>
 </body>
 </html>
