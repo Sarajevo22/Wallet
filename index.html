@@ -177,17 +177,60 @@ body.fijo{overflow:hidden}
 #toast{position:fixed;left:50%;transform:translate(-50%,-20px);top:calc(env(safe-area-inset-top,0px) + 10px);max-width:calc(100% - 32px);background:#e9eef1;color:#12161a;border-radius:16px;padding:12px 16px;font-size:15px;opacity:0;pointer-events:none;transition:.25s;z-index:9;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #toast.bad{background:var(--red);color:#fff}
+/* Asistente IA (isla de arriba) */
+.rb.ia svg{width:19px;height:19px;display:block;margin:auto}
+#asis{position:fixed;inset:0;z-index:40;display:none;background:rgba(5,8,10,0);transition:background .35s}
+#asis.on{display:block}
+#asis.abierta{background:rgba(5,8,10,.45);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.isla{position:absolute;left:50%;top:11px;transform:translateX(-50%);width:120px;max-height:36px;border-radius:20px;background:#000;color:#f4f7f8;overflow:hidden;
+  transition:width .5s cubic-bezier(.2,1,.3,1.08),max-height .5s cubic-bezier(.2,1,.3,1),border-radius .5s,box-shadow .4s;box-shadow:0 12px 40px rgba(0,0,0,.55)}
+#asis.abierta .isla{top:8px;width:calc(100% - 16px);max-width:540px;max-height:78vh;border-radius:30px;overflow-y:auto}
+.isla>*{opacity:0;transition:opacity .25s .18s}
+#asis.abierta .isla>*{opacity:1}
+.isla.piensa{animation:siri 2.4s linear infinite}
+@keyframes siri{0%{box-shadow:0 0 0 1.5px #5db4fb,0 0 26px rgba(93,180,251,.55)}33%{box-shadow:0 0 0 1.5px #b48cf2,0 0 26px rgba(180,140,242,.55)}66%{box-shadow:0 0 0 1.5px #ec7480,0 0 26px rgba(236,116,128,.55)}100%{box-shadow:0 0 0 1.5px #5db4fb,0 0 26px rgba(93,180,251,.55)}}
+.asf{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px;padding-top:max(12px,calc(env(safe-area-inset-top,0px) - 4px))}
+.asf svg{width:20px;height:20px;flex:none}
+.asf input{flex:1;min-width:0;margin:0;background:none;border:0;padding:6px 0;color:#fff;font-size:17px;outline:none;border-radius:0}
+.asx{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:#1e2428;color:#9aa6ad;font-size:13px;cursor:pointer}
+#asr{padding:0 18px 16px}
+#asr:empty{display:none}
+.as-q{color:#8d99a1;font-size:14px;margin-bottom:6px}
+.as-a{font-size:17px;line-height:1.42;white-space:pre-line}
+.as-a.neg{color:var(--red)}
+.as-p{color:#8d99a1;font-size:15px}
+.as-p i{font-style:normal;animation:asdot 1.2s infinite}.as-p i:nth-child(2){animation-delay:.2s}.as-p i:nth-child(3){animation-delay:.4s}
+@keyframes asdot{0%,100%{opacity:.2}50%{opacity:1}}
+.as-b{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin-top:12px;border:0;border-radius:16px;background:#1b2125;color:#fff;font:inherit;font-size:15px;padding:12px 14px;text-align:left;cursor:pointer}
+.as-b span{color:#8d99a1;font-size:13px;display:block;margin-top:2px}
+.as-b b{font-weight:600}
+.as-b::after{content:'›';color:#8d99a1;font-size:20px}
+.as-o{margin-top:12px;color:#8d99a1;font-size:13px}
+.as-o button{display:flex;justify-content:space-between;gap:10px;width:100%;border:0;border-top:1px solid #1e2428;background:none;color:#dfe6ea;font:inherit;font-size:14px;padding:9px 0;text-align:left;cursor:pointer}
+.as-o button:first-of-type{border-top:0}
+.as-o button em{font-style:normal;white-space:nowrap}
+.as-s{display:flex;flex-wrap:wrap;gap:8px}
+.as-s button{border:0;border-radius:999px;background:#1b2125;color:#dfe6ea;font:inherit;font-size:14px;padding:8px 12px;cursor:pointer}
+.as-k{color:#56636c;font-size:12px;margin-top:10px}
+.row.flash,tr.flash{animation:flashr 1.8s ease}
+.card.flash{animation:flash 1.2s ease}
+@keyframes flash{0%,40%{box-shadow:0 0 0 2px var(--blue)}100%{box-shadow:0 0 0 2px transparent}}
+@keyframes flashr{0%,50%{background:rgba(93,180,251,.22)}100%{background:transparent}}
+.row.flash{border-radius:12px}
+.btn.ia{display:inline-flex;align-items:center;gap:7px}.btn.ia svg{width:16px;height:16px}
 </style>
 </head>
 <body>
 <div id="app">
-  <header><h1 id="ttl">Inicio</h1><div class="hb"><button class="rb mas" id="bNuevo" aria-label="Nuevo movimiento" onclick="formMov(0)" style="display:none">+</button><button class="rb" aria-label="Actualizar" onclick="go(S.tab,true)">&#8635;</button></div></header><div id="est" class="est"></div>
+  <header><h1 id="ttl">Inicio</h1><div class="hb"><button class="rb ia" id="bIA" aria-label="Preguntale a tu billetera" onclick="asisAbrir()" style="display:none"></button><button class="rb mas" id="bNuevo" aria-label="Nuevo movimiento" onclick="formMov(0)" style="display:none">+</button><button class="rb" aria-label="Actualizar" onclick="go(S.tab,true)">&#8635;</button></div></header><div id="est" class="est"></div>
   <main id="view"></main>
 </div>
 <nav id="nav"></nav>
 <div id="sheet" onclick="if(event.target===this)menu(false)"><div class="p" id="menu"></div></div>
 <div id="modal" onclick="if(event.target===this)cerrar()"><div class="p" id="mp"></div></div>
 <div id="toast"></div>
+<div id="asis" onclick="if(event.target===this)asisCerrar()"><div class="isla" id="isla"></div></div>
+
 
 <script src="candado.js"></script>
 <!-- El código de la app corre recién cuando se desbloquea con el PIN o Face ID (candado.js) -->
@@ -346,6 +389,7 @@ const mesCorto=k=>{const p=k.split('-');return new Date(p[0],p[1]-1,1).toLocaleD
 
 function nav(){
   const bn=$('#bNuevo');if(bn)bn.style.display=ED()&&!['x','config'].includes(S.tab)?'':'none';
+  const bi=$('#bIA');if(bi){bi.style.display=ED()&&S.tab==='inicio'?'':'none';if(!bi.innerHTML)bi.innerHTML=ICO_IA}
   $('#nav').innerHTML=TABS.map(t=>`<button class="${S.tab===t[0]||(t[0]==='venc'&&S.tab==='tarj')||(t[0]==='activos'&&S.tab==='ipc')?'on':''}" onclick="${t[0]==='mas'?'menu(true)':t[0]==='movs'?'verMovs()':`go('${t[0]}')`}"><svg viewBox="0 0 24 24">${IC[t[0]]}</svg>${t[1]}</button>`).join('');
 }
 function menu(on){
@@ -377,7 +421,7 @@ async function go(tab,fresh,quieto){
         if(S.cuo.mes!==S.mov.mes)S.cuo=await run('App_cuotasMes',S.mov.mes,!!fresh);
       }else{S.mov=await leerMovs(S.mes,!!fresh);S.cuo=null}
       S.mes=S.mov.mes;
-      v.innerHTML=vMovs();if(S.cat)resCat();lista();
+      v.innerHTML=vMovs();if(S.cat)resCat();lista();irFilaAsis();
     }else if(tab==='venc'||tab==='tarj'){
       $('#ttl').textContent=tab==='venc'?'Vencimientos':'Tarjetas';v.innerHTML=cargando;
       S.venc=await run('App_vencimientos',!!fresh);
@@ -491,7 +535,7 @@ function lista(){
     if(x.f!==dia){if(abierto)h+='</div>';dia=x.f;h+=`<div class="dn" id="d-${x.f}">${esc(diaTxt(x.f))}</div><div class="card" style="padding:4px 16px">`;abierto=true}
     const ing=x.t==='Ingreso',otro=x.t!=='Ingreso'&&x.t!=='Gasto';
     const tipo=otro&&x.t?` · ${esc(x.t)}`:'';
-    h+=`<div class="row${x.fila?' ed" onclick="formMov('+x.fila+')':''}"><div class="g"><div>${esc(x.d)}${x.ex?'<span class="tag">Excluido</span>':''}${x.pend?'<span class="tag blue">Sin sincronizar</span>':''}</div><div class="sub"><span class="cdot" style="background:${colCat(x.cat)}"></span>${esc(x.cat||'Sin categoría')} · ${esc(x.c)}${tipo}</div></div><div class="r ${ing?'pos':otro?'neu':''}">${ing?'+':''}${money(x.m,x.mon)}${x.q>1?`<div class="sub">${x.q} cuotas de ${money(x.vc,x.mon)}</div>`:''}</div></div>`;
+    h+=`<div ${x.fila?`id="m-${x.fila}" `:''}class="row${x.fila?' ed" onclick="formMov('+x.fila+')':''}"><div class="g"><div>${esc(x.d)}${x.ex?'<span class="tag">Excluido</span>':''}${x.pend?'<span class="tag blue">Sin sincronizar</span>':''}</div><div class="sub"><span class="cdot" style="background:${colCat(x.cat)}"></span>${esc(x.cat||'Sin categoría')} · ${esc(x.c)}${tipo}</div></div><div class="r ${ing?'pos':otro?'neu':''}">${ing?'+':''}${money(x.m,x.mon)}${x.q>1?`<div class="sub">${x.q} cuotas de ${money(x.vc,x.mon)}</div>`:''}</div></div>`;
   });
   $('#lista').innerHTML=h+'</div>';
 }
@@ -1294,6 +1338,83 @@ function borrarDispositivo(){
 
 // Movimientos: con la clave del iPhone vienen con número de fila para poder editarlos
 const leerMovs=(mes,fr)=>ED()?post('edMovs',{mes:mes,fresh:fr}):run('App_movimientos',mes,fr);
+
+const ES_MAC=false;
+/* ---------- Asistente IA: preguntas sobre la planilla (AppAsistente.gs) ---------- */
+const ASIS={h:[],t:0,links:[],cargando:false};
+const ICO_IA='<svg viewBox="0 0 24 24"><defs><linearGradient id="gIA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5db4fb"/><stop offset=".55" stop-color="#b48cf2"/><stop offset="1" stop-color="#ec7480"/></linearGradient></defs><path fill="url(#gIA)" d="M10 2.5c.7 4.6 2.9 6.8 7.5 7.5-4.6.7-6.8 2.9-7.5 7.5-.7-4.6-2.9-6.8-7.5-7.5 4.6-.7 6.8-2.9 7.5-7.5zM18.5 13c.35 2.3 1.45 3.4 3.5 3.75-2.05.35-3.15 1.45-3.5 3.75-.35-2.3-1.45-3.4-3.5-3.75 2.05-.35 3.15-1.45 3.5-3.75z"/></svg>';
+const ASIS_SUG=['¿Qué día compré el secaplatos?','¿Cuántas cuotas me faltan del lavarropas?','¿Cuándo cierra la Visa?','¿Cuánto gasté en súper este mes?'];
+function asisAbrir(){
+  if(typeof ED==='function'&&!ED()){toast('El asistente necesita la clave de edición (Configuración)',true);return}
+  const a=$('#asis');if(a.classList.contains('on')){const i=$('#asq');if(i)i.focus();return}
+  if(Date.now()-ASIS.t>600000)ASIS.h=[];
+  $('#isla').innerHTML=`<form class="asf" onsubmit="event.preventDefault();asisPreguntar()">${ICO_IA}<input id="asq" type="text" placeholder="Preguntale a tu billetera…" enterkeyhint="send" autocomplete="off" autocorrect="on"><button type="button" class="asx" aria-label="Cerrar" onclick="asisCerrar()">✕</button></form><div id="asr">${asisSugs()}</div>`;
+  a.classList.add('on');
+  const i=$('#asq');i.focus(); // en el iPhone el teclado sale solo si el foco va en el mismo toque
+  requestAnimationFrame(()=>requestAnimationFrame(()=>a.classList.add('abierta')));
+}
+function asisCerrar(){
+  const a=$('#asis');if(!a.classList.contains('on'))return;
+  const i=$('#asq');if(i)i.blur();
+  a.classList.remove('abierta');setTimeout(()=>{if(!a.classList.contains('abierta'))a.classList.remove('on')},420);
+}
+const asisSugs=()=>`<div class="as-s">${ASIS_SUG.map(s=>`<button type="button" onclick="asisPreguntar(this.textContent)">${esc(s)}</button>`).join('')}</div>${ES_MAC?'<div class="as-k">⌘K abre · Esc cierra</div>':''}`;
+async function asisPreguntar(q){
+  const inp=$('#asq');q=String(q||(inp&&inp.value)||'').trim();if(!q||ASIS.cargando)return;
+  if(inp){inp.value='';if(!ES_MAC)inp.blur()}
+  if(!navigator.onLine){$('#asr').innerHTML=`<div class="as-q">${esc(q)}</div><div class="as-a neg">Sin conexión: el asistente necesita internet.</div>`;return}
+  ASIS.cargando=true;$('#isla').classList.add('piensa');
+  $('#asr').innerHTML=`<div class="as-q">${esc(q)}</div><div class="as-p">Buscando en tu planilla<i>.</i><i>.</i><i>.</i></div>`;
+  try{
+    const r=await enviar('preguntar',{q:q,hist:ASIS.h.slice(-3)});
+    ASIS.h.push({q:q,r:r.respuesta});ASIS.t=Date.now();
+    ASIS.links=[r.ir].concat(r.otros||[]).filter(Boolean);
+    if($('#asr'))$('#asr').innerHTML=`<div class="as-q">${esc(q)}</div><div class="as-a">${esc(r.respuesta)}</div>${asisLinks(r)}`;
+  }catch(e){
+    if($('#asr'))$('#asr').innerHTML=`<div class="as-q">${esc(q)}</div><div class="as-a neg">${esc(e.message||e)}</div>`;
+  }finally{ASIS.cargando=false;const s=$('#isla');if(s)s.classList.remove('piensa')}
+}
+function asisLinks(r){
+  const fch=f=>{const p=f.split('-');return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('es-AR',{day:'numeric',month:'short',year:p[0]==String(new Date().getFullYear())?undefined:'numeric'}).replace('.','')};
+  let h='',i=0;
+  const x=r.ir;
+  if(x){
+    const t={mov:['Ver movimiento',x.tipo==='mov'?`${fch(x.f)} · ${x.d} · ${money(x.m,x.mon)}`:''],tarjeta:['Ver tarjeta',x.nombre],cuota:['Ver en Cuotas',x.nombre],venc:['Ver vencimiento',x.nombre]}[x.tipo];
+    if(t)h+=`<button type="button" class="as-b" onclick="asisIr(0)"><div><b>${t[0]}</b><span>${esc(t[1])}</span></div></button>`;
+    i=1;
+  }
+  const o=r.otros||[];
+  if(o.length)h+=`<div class="as-o">${x&&x.tipo==='mov'?'Otros que coinciden':'Movimientos'}${o.map((m,j)=>`<button type="button" onclick="asisIr(${i+j})"><span>${fch(m.f)} · ${esc(m.d)}</span><em>${money(m.m,m.mon)}</em></button>`).join('')}</div>`;
+  return h;
+}
+// Lleva a la pantalla y marca el registro
+async function asisIr(i){
+  const x=ASIS.links[i];if(!x)return;
+  asisCerrar();
+  if(x.tipo==='mov'){S.cat='';S.q='';S.tipo='Todos';S.volver='';S.cuo=null;S.mes=x.mes;S.dia=x.f;S.irFila=x.fila;await go('movs');return}
+  if(x.tipo==='tarjeta')await go('tarj');
+  else if(x.tipo==='venc')await go('venc');
+  else if(x.tipo==='cuota'){S.cvista=x.fin?'fin':'vig';S.cuom='';await go('cuotas')}
+  setTimeout(()=>resaltar(x.nombre),80);
+}
+// Después de dibujar Movimientos: baja hasta la fila pedida por el asistente
+function irFilaAsis(){
+  if(!S.irFila)return;const f=S.irFila;S.irFila=0;
+  setTimeout(()=>{const el=document.getElementById('m-'+f);if(!el)return;const det=el.closest('details');if(det)det.open=true;el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')},120);
+}
+// Busca en la pantalla el renglón con ese nombre, baja hasta él y lo marca
+function resaltar(n){
+  n=String(n||'').trim().toLowerCase();if(!n)return;
+  const els=[...document.querySelectorAll('#view .row, #view tr.it, #view .card')];
+  const el=els.find(e=>e.matches('.row,tr')&&e.textContent.toLowerCase().includes(n))||els.find(e=>e.textContent.toLowerCase().includes(n));
+  if(!el)return;
+  const det=el.closest('details');if(det)det.open=true;
+  el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&$('#asis').classList.contains('on')){e.preventDefault();e.stopImmediatePropagation();asisCerrar();return}
+  if((e.metaKey||e.ctrlKey)&&(e.key==='k'||e.key==='K')){e.preventDefault();asisAbrir()}
+},true);
 
 nav();estadoCola();
 if(ED()&&COLA.ops.length&&navigator.onLine)setTimeout(vaciarCola,1500);
