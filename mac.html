@@ -1443,7 +1443,6 @@ const ES_MAC=true;
 /* ---------- Asistente IA: preguntas sobre la planilla (AppAsistente.gs) ---------- */
 const ASIS={h:[],t:0,links:[],cargando:false};
 const ICO_IA='<svg viewBox="0 0 24 24"><defs><linearGradient id="gIA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5db4fb"/><stop offset=".55" stop-color="#b48cf2"/><stop offset="1" stop-color="#ec7480"/></linearGradient></defs><path fill="url(#gIA)" d="M10 2.5c.7 4.6 2.9 6.8 7.5 7.5-4.6.7-6.8 2.9-7.5 7.5-.7-4.6-2.9-6.8-7.5-7.5 4.6-.7 6.8-2.9 7.5-7.5zM18.5 13c.35 2.3 1.45 3.4 3.5 3.75-2.05.35-3.15 1.45-3.5 3.75-.35-2.3-1.45-3.4-3.5-3.75 2.05-.35 3.15-1.45 3.5-3.75z"/></svg>';
-const ASIS_SUG=['¿Qué día compré el secaplatos?','¿Cuántas cuotas me faltan del lavarropas?','¿Cuándo cierra la Visa?','¿Cuánto gasté en súper este mes?'];
 function asisAbrir(){
   if(typeof ED==='function'&&!ED()){toast('El asistente necesita la clave de edición (Configuración)',true);return}
   const a=$('#asis');if(a.classList.contains('on')){const i=$('#asq');if(i)i.focus();return}
@@ -1458,7 +1457,8 @@ function asisCerrar(){
   const i=$('#asq');if(i)i.blur();
   a.classList.remove('abierta');setTimeout(()=>{if(!a.classList.contains('abierta'))a.classList.remove('on')},420);
 }
-const asisSugs=()=>`<div class="as-s">${ASIS_SUG.map(s=>`<button type="button" onclick="asisPreguntar(this.textContent)">${esc(s)}</button>`).join('')}</div>${ES_MAC?'<div class="as-k">⌘K abre · Esc cierra</div>':''}`;
+// Sin preguntas sugeridas: solo el espacio para escribir
+const asisSugs=()=>'';
 async function asisPreguntar(q){
   const inp=$('#asq');q=String(q||(inp&&inp.value)||'').trim();if(!q||ASIS.cargando)return;
   if(inp){inp.value='';if(!ES_MAC)inp.blur()}
