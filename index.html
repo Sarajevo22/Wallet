@@ -25,6 +25,7 @@ h1{font-size:15px;font-weight:600;color:var(--mu)}
 .rb{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--tx);font-size:18px}
 .rb.gira{animation:gira 1s linear infinite;color:var(--blue)}
 @keyframes gira{to{transform:rotate(360deg)}}
+.vnueva{display:none;width:100%;margin:-8px 0 14px;padding:8px 12px;border:0;border-radius:14px;background:rgba(93,180,251,.14);color:#5db4fb;font:inherit;font-size:13px;text-align:center}.vnueva.on{display:block}
 .est{display:none;margin:-8px 0 14px;padding:8px 12px;border-radius:14px;background:rgba(243,201,105,.12);color:#f3c969;font-size:13px;text-align:center}
 .est.on{display:block}
 .hero{text-align:center;margin:10px 0 22px}
@@ -227,7 +228,7 @@ body.fijo{overflow:hidden}
 </head>
 <body>
 <div id="app">
-  <header><h1 id="ttl">Inicio</h1><div class="hb"><button class="rb ia" id="bIA" aria-label="Preguntale a tu billetera" onclick="asisAbrir()" style="display:none"></button><button class="rb mas" id="bNuevo" aria-label="Nuevo movimiento" onclick="formMov(0)" style="display:none">+</button><button class="rb ojo" id="bOjo" aria-label="Ocultar montos" onclick="ojo()"></button><button class="rb" aria-label="Actualizar" onclick="go(S.tab,true)">&#8635;</button></div></header><div id="est" class="est"></div>
+  <header><h1 id="ttl">Inicio</h1><div class="hb"><button class="rb ia" id="bIA" aria-label="Preguntale a tu billetera" onclick="asisAbrir()" style="display:none"></button><button class="rb mas" id="bNuevo" aria-label="Nuevo movimiento" onclick="formMov(0)" style="display:none">+</button><button class="rb ojo" id="bOjo" aria-label="Ocultar montos" onclick="ojo()"></button><button class="rb" aria-label="Actualizar" onclick="go(S.tab,true)">&#8635;</button></div></header><div id="est" class="est"></div><button id="vnueva" class="vnueva" onclick="actualizarApp()">Hay una versión nueva de la app · <b>Actualizar</b></button>
   <main id="view"></main>
 </div>
 <nav id="nav"></nav>
@@ -334,6 +335,81 @@ function guardarDatos(){clearTimeout(guardarT);guardarT=setTimeout(()=>{
 },300)}
 const claveD=(fn,mes)=>fn+'|'+(mes||'');
 const NO_GUARDAR={analisisIA:1};
+const FN_MOVS=()=>ED()?'edMovs':'movimientos';
+const BAJAR=(fn,a)=>/^ed/.test(fn)?enviar(fn,a):pedir(Object.assign({fn:fn},a));
+/* ---------- Sin esperas ----------
+   Si una pantalla ya está guardada se muestra AL INSTANTE, aunque sea de una huella vieja,
+   y se actualiza por detrás (si cambió algo, se redibuja sola). Solo se espera a la red:
+   - la primera vez que se abre algo que nunca se bajó,
+   - con ↻ (pide todo de nuevo),
+   - justo después de un cambio hecho desde la app, hasta que llegan los datos nuevos.
+   Además, después de cada sincronización se bajan en segundo plano los meses anteriores
+   (Movimientos y sus cuotas, desde enero del año pasado) y los análisis de IA guardados,
+   así están disponibles al instante y sin conexión. */
+DATOS.pt=DATOS.pt||{};DATOS.sucio=DATOS.sucio||{};DATOS.ut=DATOS.ut||0;
+const mesDeClave=k=>(k.split('|')[1]||'');
+const mesPasado=k=>{const m=mesDeClave(k);return /^\d{4}-\d{2}$/.test(m)&&m<hoyK()};
+// ¿Se puede mostrar lo guardado sin esperar?
+function alInstante(k){
+  if(!(k in DATOS.d))return false;
+  if(DATOS.v[k]===DATOS.ver)return true;
+  if(mesPasado(k))return !DATOS.sucio[k];        // un mes que ya pasó solo cambia si se editó
+  return (DATOS.pt[k]||0)>=(DATOS.ut||0);        // lo demás, si se bajó después del último cambio hecho acá
+}
+function guardarD(k,d,ver,t0){DATOS.d[k]=d;DATOS.v[k]=ver;DATOS.pt[k]=t0||Date.now();delete DATOS.sucio[k]}
+// Movimientos editados: esos meses se vuelven a pedir sí o sí
+function marcarSucio(args){
+  const ms=[S.mes,args&&args.mov&&String(args.mov.f||'').slice(0,7)].filter(Boolean);
+  ms.forEach(m=>['edMovs','movimientos','cuotasMes'].forEach(f=>{DATOS.sucio[claveD(f,m)]=1}));
+}
+const refrescando={};let redibT=0;
+function refrescar(k,bajar){
+  if(refrescando[k]||!navigator.onLine)return;
+  const ver=DATOS.ver,t0=Date.now(),antes=JSON.stringify(DATOS.d[k]);
+  refrescando[k]=1;
+  bajar().then(d=>{
+    if((DATOS.pt[k]||0)>t0)return; // ya llegó algo más nuevo
+    guardarD(k,d,ver,t0);guardarDatos();
+    if(JSON.stringify(d)!==antes){clearTimeout(redibT);redibT=setTimeout(redibujar,250)}
+  }).catch(e=>{if(e&&e.red)estado('sinred')}).finally(()=>{delete refrescando[k]});
+}
+// Precarga en segundo plano (de a una llamada, sin apurar la carga inicial)
+let precT=0,precargando=false;
+function programarPrecarga(){clearTimeout(precT);precT=setTimeout(precargar,4000)}
+async function precargar(){
+  if(precargando||!navigator.onLine||!CFG.get('url')||!CFG.get('key'))return;
+  precargando=true;
+  try{
+    const fm=FN_MOVS(),base=DATOS.d[claveD(fm,'')]||DATOS.d[claveD('movimientos','')]||DATOS.d[claveD('edMovs','')]||{};
+    const desde=(new Date().getFullYear()-1)+'-01',hoy=hoyK();
+    const meses=(base.meses||[]).filter(m=>m<hoy&&m>=desde).sort().reverse(); // primero los más cercanos
+    const tareas=[];
+    meses.forEach(m=>tareas.push([fm,m]));
+    meses.forEach(m=>tareas.push(['cuotasMes',m]));
+    (DATOS.d[claveD('analisisIAHistorial','')]||[]).forEach(h=>{if(h&&h.p)tareas.push(['analisisIAGuardado',String(h.p)])});
+    for(const [fn,mes] of tareas){
+      const k=claveD(fn,mes);
+      if(k in DATOS.d&&!DATOS.sucio[k]&&(DATOS.v[k]===DATOS.ver||Date.now()-(DATOS.pt[k]||0)<12*3600e3))continue;
+      if(refrescando[k])continue;
+      const ver=DATOS.ver,t0=Date.now();
+      try{refrescando[k]=1;const d=await BAJAR(fn,{mes:mes});if(!((DATOS.pt[k]||0)>t0)){guardarD(k,d,ver,t0);guardarDatos()}}
+      catch(e){if(e&&e.red)break}
+      finally{delete refrescando[k]}
+    }
+  }finally{precargando=false}
+}
+/* ---------- Versión nueva de la app ----------
+   sw.js abre la app desde la copia guardada (al instante) y baja la versión nueva por detrás.
+   Si encontró una, deja una marca y acá se ofrece "Actualizar". */
+function versionNueva(){
+  if(!window.caches)return;
+  caches.match('__version_nueva').then(r=>r&&r.text()).then(t=>{
+    if(!t)return;
+    if(+t<performance.timeOrigin){caches.keys().then(ks=>ks.forEach(n=>caches.open(n).then(c=>c.delete('__version_nueva'))));return} // ya es esta
+    const b=$('#vnueva');if(b)b.classList.add('on');
+  }).catch(()=>{});
+}
+function actualizarApp(){caches.keys().then(ks=>Promise.all(ks.map(n=>caches.open(n).then(c=>c.delete('__version_nueva'))))).finally(()=>location.reload())}
 async function pedir(params){
   const url=CFG.get('url'),key=CFG.get('key');
   if(!url||!key){config();throw new Error('Falta configurar la conexión')}
@@ -352,11 +428,15 @@ async function run(fn,...a){
   if(fresh)params.fresh='1';
   const k=claveD(m[0],mes),guardar=!NO_GUARDAR[m[0]];
   // Lo guardado alcanza si es de la última huella conocida
-  if(guardar&&!fresh&&k in DATOS.d&&DATOS.v[k]===DATOS.ver)return DATOS.d[k];
+  if(guardar&&!fresh&&alInstante(k)){
+    if(DATOS.v[k]!==DATOS.ver)refrescar(k,()=>pedir(params));
+    return DATOS.d[k];
+  }
+  const ver=DATOS.ver,t0=Date.now();
   try{
     const d=await pedir(params);
-    if(guardar){DATOS.d[k]=d;DATOS.v[k]=DATOS.ver;if(!mes&&d&&d.mes){DATOS.d[claveD(m[0],d.mes)]=d;DATOS.v[claveD(m[0],d.mes)]=DATOS.ver}guardarDatos()}
-    else Object.keys(DATOS.v).forEach(x=>{if(/^analisisIA/.test(x))DATOS.v[x]=''}); // se generó un análisis nuevo
+    if(guardar){guardarD(k,d,ver,t0);if(!mes&&d&&d.mes)guardarD(claveD(m[0],d.mes),d,ver,t0);guardarDatos()}
+    else Object.keys(DATOS.v).forEach(x=>{if(/^analisisIA/.test(x)){DATOS.v[x]='';DATOS.sucio[x]=1}}); // se generó un análisis nuevo
     return d;
   }catch(e){
     if(e.red&&guardar&&k in DATOS.d){estado('sinred');return DATOS.d[k]}
@@ -374,17 +454,18 @@ function sincronizar(fresh){
   sincr=(async()=>{
     try{
       if(ED()&&COLA.ops.length){await vaciarCola();if(escrituras!==esc0){estado('ok');return}} // primero lo hecho sin conexión
+      const t0=Date.now();
       const r=await pedir(Object.assign({fn:'paquete',ver:DATOS.ver},fresh?{fresh:'1'}:{}));
       ultSync=Date.now();
       if(ED()&&escrituras!==esc0){estado('ok');return} // hubo un cambio mientras tanto: viene otro paquete
       DATOS.t=ultSync;
       if(!r.igual){
         DATOS.ver=r.ver;
-        Object.keys(r.d||{}).forEach(k=>{DATOS.d[k]=r.d[k];DATOS.v[k]=r.ver});
+        Object.keys(r.d||{}).forEach(k=>guardarD(k,r.d[k],r.ver,t0));
         S.ia={};S.tj=null;S.act=null;S.L=null; // pueden haber cambiado
         redibujar();
       }
-      guardarDatos();estado('ok');
+      guardarDatos();estado('ok');programarPrecarga();
     }catch(e){estado(e.red?'sinred':'ok')}
     finally{sincr=null}
   })();
@@ -475,9 +556,9 @@ async function go(tab,fresh,quieto){
     }else if(tab==='movs'){
       $('#ttl').textContent='Movimientos';v.innerHTML=cargando;
       if(S.cat){
-        const r=await Promise.all([leerMovs(S.mes,!!fresh),run('App_cuotasMes',S.mes,!!fresh)]);
+        const r=await Promise.all([leerMovs(S.mes,!!fresh),run('App_cuotasMes',S.mes,!!fresh).catch(()=>null)]);
         S.mov=r[0];S.cuo=r[1];
-        if(S.cuo.mes!==S.mov.mes)S.cuo=await run('App_cuotasMes',S.mov.mes,!!fresh);
+        if(!S.cuo||S.cuo.mes!==S.mov.mes)S.cuo=await run('App_cuotasMes',S.mov.mes,!!fresh).catch(()=>null);
       }else{S.mov=await leerMovs(S.mes,!!fresh);S.cuo=null}
       S.mes=S.mov.mes;
       v.innerHTML=vMovs();if(S.cat)resCat();lista();irFilaAsis();
@@ -493,7 +574,8 @@ async function go(tab,fresh,quieto){
       S.cq=r[0];S.cpm=r[1];
       // Datos guardados de antes (sin meses pagados): pedirlos de nuevo una vez
       // o sin fecha de compra (f): una vez por sesión
-      if(!fresh&&(S.cpm.meses||[]).length&&(!S.cpm.meses.some(m=>'pasado' in m)||(!S.cpmF&&(S.cpmF=1)&&!S.cpm.meses.some(m=>m.items.some(x=>'f' in x)))))S.cpm=await run('App_cuotasPorMes',true);
+      if(!fresh&&(S.cpm.meses||[]).length&&!S.cpm.meses.some(m=>'pasado' in m))S.cpm=await run('App_cuotasPorMes',true);
+      else if(!fresh&&!S.cpmF&&(S.cpm.meses||[]).length&&!S.cpm.meses.some(m=>m.items.some(x=>'f' in x))){S.cpmF=1;refrescar(claveD('cuotasPorMes',''),()=>pedir({fn:'cuotasPorMes',fresh:'1'}))} // sin fecha de compra: se pide de nuevo por detrás
       if(!S.cpm.meses.find(m=>m.k===S.cuom))S.cuom=cuomDef(S.cpm);
       v.innerHTML=vCuotas(S.cq);
     }else if(tab==='ia'){
@@ -1218,6 +1300,7 @@ function guardarCola(){try{ALM.setItem(CKEY,JSON.stringify(COLA))}catch(e){}esta
 async function post(fn,args){
   args=args||{};
   if(ESCRIBE[fn]){
+    if(fn==='edMovGuardar'||fn==='edMovBorrar')marcarSucio(args);
     if(ENCOLABLE[fn]&&(COLA.ops.length||!navigator.onLine))return encolar(fn,args);
     if(!navigator.onLine)throw sinRedEd();
     if(COLA.ops.length){await vaciarCola();if(COLA.ops.length)throw sinRedEd()}
@@ -1226,11 +1309,14 @@ async function post(fn,args){
     catch(e){if(e.red&&ENCOLABLE[fn])return encolar(fn,a);if(e.red)throw sinRedEd();throw e}
   }
   const fresh=!!args.fresh,k=claveD(fn,args.mes);
-  if(!fresh&&k in DATOS.d&&DATOS.v[k]===DATOS.ver)return conCola(fn,DATOS.d[k]);
-  const ver=DATOS.ver;
+  if(!fresh&&alInstante(k)){
+    if(DATOS.v[k]!==DATOS.ver){const a=Object.assign({},args);delete a.fresh;refrescar(k,()=>enviar(fn,a))}
+    return conCola(fn,DATOS.d[k]);
+  }
+  const ver=DATOS.ver,t0=Date.now();
   try{
     const d=await enviar(fn,args);
-    DATOS.d[k]=d;DATOS.v[k]=ver;if(!args.mes&&d&&d.mes){DATOS.d[claveD(fn,d.mes)]=d;DATOS.v[claveD(fn,d.mes)]=ver}
+    guardarD(k,d,ver,t0);if(!args.mes&&d&&d.mes)guardarD(claveD(fn,d.mes),d,ver,t0);
     guardarDatos();return conCola(fn,d);
   }catch(e){
     if(e.red&&k in DATOS.d){estado('sinred');return conCola(fn,DATOS.d[k])}
@@ -1239,7 +1325,7 @@ async function post(fn,args){
   }
 }
 let escrituras=0,syncT=0;
-function trasEscribir(){escrituras++;DATOS.ver='w'+Date.now();guardarDatos();clearTimeout(syncT);syncT=setTimeout(()=>sincronizar(true),4000)}
+function trasEscribir(){escrituras++;DATOS.ver='w'+Date.now();DATOS.ut=Date.now();guardarDatos();clearTimeout(syncT);syncT=setTimeout(()=>sincronizar(true),4000)}
 
 /* --- Cola sin conexión (igual que en la Mac) --- */
 function agregarOp(fn,args){COLA.n++;const id=args._id||nuevoId();COLA.ops.push({n:COLA.n,fn:fn,args:Object.assign({},args,{_id:id}),t:Date.now()})}
@@ -1696,6 +1782,8 @@ if(ED()&&COLA.ops.length&&navigator.onLine)setTimeout(vaciarCola,1500);
 if(CFG.get('url')&&CFG.get('key')){go('inicio');sincronizar();if(!navigator.onLine)estado('sinred')}else config();
 // La app queda guardada en el iPhone para abrir sin conexión (sw.js)
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+setTimeout(versionNueva,3000);setTimeout(versionNueva,15000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(versionNueva,3000)});
 
 </script>
 <script>Candado.iniciar({app:'billetera',prefijo:'billetera_',minutos:3,nombre:'iPhone'});</script>
