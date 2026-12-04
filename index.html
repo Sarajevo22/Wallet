@@ -733,7 +733,7 @@ const cuomDef=d=>{const ms=d.meses||[];return (ms.find(m=>m.k>=d.mes)||ms[ms.len
 // Compras en cuotas: la más reciente arriba. Fecha de compra de Movimientos (f); si no está, el mes de la primera cuota.
 const cuoMas=(k,n)=>{const p=k.split('-'),d=new Date(+p[0],+p[1]-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const cuoFec=(x,k)=>x.f||x.desde||(k&&x.nro?cuoMas(k,1-x.nro):'');
-const ordCuo=(L,k)=>L.slice().sort((a,b)=>{const x=cuoFec(a,k),y=cuoFec(b,k);return x<y?1:x>y?-1:b.v-a.v});
+const ordCuo=(L,k)=>L.slice().sort((a,b)=>{const x=cuoFec(a,k),y=cuoFec(b,k);return x<y?1:x>y?-1:('o' in a&&'o' in b?b.o-a.o:b.v-a.v)});
 const compro=(x,k)=>{const f=cuoFec(x,k);if(!f)return '';if(f.length>7)return 'compra '+corto(f).replace('.','')+(f.slice(0,4)!==String(new Date().getFullYear())?' '+f.slice(0,4):'');return '1.ª cuota '+mesCorto(f)+' '+f.slice(2,4)};
 const segCuotas=()=>`<div class="seg"><button class="${S.cvista!=='fin'?'on':''}" onclick="S.cvista='vig';go('cuotas')">Por mes</button><button class="${S.cvista==='fin'?'on':''}" onclick="S.cvista='fin';go('cuotas')">Finalizadas</button></div>`;
 function vCuotas(d){
