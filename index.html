@@ -105,8 +105,10 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 /* Calendario de Movimientos */
 .cal{padding:8px 10px 6px}
 .cal .wd,.cal .ds{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+/* Alto fijo (el de un mes de 5 semanas): los meses de 4 o 6 semanas reparten el mismo alto entre sus filas */
+.cal .ds{height:142px;grid-auto-rows:1fr}
 .cal .wd span{color:var(--mu);font-size:10px;padding-bottom:2px}
-.cal .ds button{position:relative;border:0;background:none;color:var(--tx);font:inherit;font-size:13px;height:28px;margin:0 2px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1}
+.cal .ds button{position:relative;border:0;background:none;color:var(--tx);font:inherit;font-size:13px;height:auto;min-height:0;margin:0 2px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1}
 .cal .ds button:disabled{color:#4f5c65}
 .cal .ds button.hoy{box-shadow:inset 0 0 0 1.5px var(--line)}
 .cal .ds button.on{background:#e9eef1;color:#12161a;font-weight:600}
