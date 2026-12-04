@@ -40,6 +40,7 @@ h1{font-size:15px;font-weight:600;color:var(--mu)}
 .two .card{margin:0}
 .two small{color:var(--mu);font-size:14px}
 .two b{display:block;font-size:22px;margin-top:4px}
+.two.chica .card{padding:11px 14px}.two.chica small{font-size:12px}.two.chica b{font-size:18px;margin-top:2px}.two.chica .usd{font-size:12px}
 .row{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
 .row:first-of-type{border-top:0}
 .row .g{flex:1;min-width:0}
@@ -510,7 +511,7 @@ function vInicio(d){
   if(!sal&&d.ing&&d.gas){salLbl='Ingresos − gastos';sal={ars:d.ing.ars-d.gas.ars,usd:d.ing.usd-d.gas.usd}}
   const salCls=sal&&(sal.ars||sal.usd)<0?'neg':'';
   let h=`<div class="hero"><small>Gastos de ${esc(mesTxt(d.mes).split(' ')[0].toLowerCase())}</small><b>${ppal(d.gas)}</b>${usdSub(d.gas,'usd')}</div>`;
-  h+=`<div class="two"><div class="card tap" onclick="go('anual')"><small>Ingresos</small><b class="pos">${ppal(d.ing)}</b>${usdSub(d.ing)}</div>`;
+  h+=`<div class="two chica"><div class="card tap" onclick="go('anual')"><small>Ingresos</small><b class="pos">${ppal(d.ing)}</b>${usdSub(d.ing)}</div>`;
   h+=`<div class="card tap" onclick="go('anual')"><small>${salLbl}</small><b class="${salCls}">${ppal(sal)}</b>${usdSub(sal)}</div></div>`;
   h+=iniBarra(d)+`<div class="card" id="viene">${iniViene(d,S.tjIni)}</div>`+iniMas(d);
   return h;
