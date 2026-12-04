@@ -265,13 +265,14 @@ details.imas[open] summary::after{content:''}
 @keyframes flashr{0%,50%{background:rgba(93,180,251,.22)}100%{background:transparent}}
 .row.flash{border-radius:12px}
 .btn.ia{display:inline-flex;align-items:center;gap:7px}.btn.ia svg{width:16px;height:16px}
+.rb.ojo svg{width:20px;height:20px;display:block;margin:auto}.rb.ojo.on{color:var(--blue)}
 </style>
 </head>
 <body>
 <div id="lay">
   <aside id="side"></aside>
   <section id="main">
-    <div id="top"><h1 id="ttl">Inicio</h1><div id="acts"></div><button class="rb" title="Actualizar (⌘R)" onclick="go(S.tab,true)">&#8635;</button></div>
+    <div id="top"><h1 id="ttl">Inicio</h1><div id="acts"></div><button class="rb ojo" id="bOjo" aria-label="Ocultar montos" onclick="ojo()"></button><button class="rb" title="Actualizar (⌘R)" onclick="go(S.tab,true)">&#8635;</button></div>
     <div id="est" class="est"></div>
     <main id="view"></main>
   </section>
@@ -294,6 +295,48 @@ const corto=f=>{const p=f.split('-');return new Date(p[0],p[1]-1,p[2]).toLocaleD
 
 /* ---------- Conexión: todo por POST con la clave de EDICIÓN (guardada solo en esta Mac) ---------- */
 const CFG={get(k){try{return ALM.getItem('billeteramac_'+k)||''}catch(e){return ''}},set(k,v){try{ALM.setItem('billeteramac_'+k,v)}catch(e){}}};
+/* ---------- Ojito: ocultar montos (como en el home banking) ----------
+   Tapa todo importe con signo de moneda ($, US$, USD, U$S) en cualquier pantalla,
+   la ventana del asistente y los carteles. Se recuerda en este dispositivo. */
+const OJO={on:CFG.get('ojo')==='1'};
+const OJO_RX=/[+−-]?(US\$|U\$S|USD|AR\$|\$)(\s?)[+−-]?\s?\d[\d.,]*(?:\s?(?:millones|mill|mil|M)\b)?/g;
+const OJO_ICO={ver:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  tapa:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.6 3.6M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>'};
+const ojoTxt=s=>s.replace(OJO_RX,(m,p,sp)=>p+sp+'•••••');
+function ojoNodo(n){
+  if(n.nodeType===3){
+    const pe=n.parentNode;if(!pe||/^(SCRIPT|STYLE|TEXTAREA)$/.test(pe.nodeName))return;
+    const v=n.nodeValue;if(n._oc===v)return;
+    OJO_RX.lastIndex=0;if(!OJO_RX.test(v)){n._or=undefined;return}
+    const c=ojoTxt(v);n._or=v;n._oc=c;n.nodeValue=c;return;
+  }
+  if(n.nodeType!==1||/^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT)$/.test(n.nodeName))return;
+  ojoTitulo(n);
+  const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);
+  for(let x=w.nextNode();x;x=w.nextNode()){if(x.nodeType===3)ojoNodo(x);else ojoTitulo(x)}
+}
+function ojoTitulo(e){
+  const t=e.getAttribute&&e.getAttribute('title');if(!t||e._otc===t)return;
+  OJO_RX.lastIndex=0;if(!OJO_RX.test(t))return;
+  const c=ojoTxt(t);e._ot=t;e._otc=c;e.setAttribute('title',c);
+}
+function ojoMostrar(){
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);
+  for(let x=w.nextNode();x;x=w.nextNode()){
+    if(x.nodeType===3){if(x._or!=null&&x.nodeValue===x._oc)x.nodeValue=x._or;x._or=undefined;x._oc=undefined}
+    else if(x._ot!=null){if(x.getAttribute('title')===x._otc)x.setAttribute('title',x._ot);x._ot=undefined;x._otc=undefined}
+  }
+}
+const ojoObs=new MutationObserver(ms=>{if(!OJO.on)return;
+  ms.forEach(m=>{if(m.type==='childList')m.addedNodes.forEach(ojoNodo);else if(m.type==='characterData')ojoNodo(m.target);else ojoTitulo(m.target)})});
+ojoObs.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['title']});
+function ojoBoton(){const b=document.getElementById('bOjo');if(!b)return;
+  b.innerHTML=OJO.on?OJO_ICO.tapa:OJO_ICO.ver;b.classList.toggle('on',OJO.on);
+  const t=OJO.on?'Mostrar montos':'Ocultar montos';b.setAttribute('aria-label',t);b.title=t}
+function ojo(){OJO.on=!OJO.on;CFG.set('ojo',OJO.on?'1':'');
+  if(OJO.on)ojoNodo(document.body);else ojoMostrar();ojoBoton();
+  if(typeof toast==='function')toast(OJO.on?'Montos ocultos':'Montos visibles')}
+ojoBoton();if(OJO.on)ojoNodo(document.body);
 /* ---------- Datos guardados en esta Mac y cambios sin conexión (Fase 8) ----------
    Lecturas: se muestra al instante lo guardado (si es de la última huella de la planilla)
    y el paquete se actualiza en segundo plano.
