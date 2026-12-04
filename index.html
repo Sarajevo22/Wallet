@@ -422,7 +422,7 @@ const IC={
 const TABS=[['inicio','Inicio'],['movs','Movimientos'],['venc','Vencimientos'],['activos','Activos'],['mas','Más']];
 // [texto, pestaña] o [texto, número de fase si todavía no existe]
 const MENU=[['Análisis con IA','ia'],['Tarjetas','tarj'],['Cuotas','cuotas'],['Préstamo','prest'],['Súper','super'],['Resumen Anual','anual'],['Consumos por categoría','consumos'],['Salario','salario'],['Inflación','ipc'],['Configuración','config']];
-const S={tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,venc:null,cmes:'',cat:'',volver:'',cuo:null,dia:'',smk:'',ssub:'',sup:null,smes:null,an:null,ames:'',sal:null,sali:-1,cq:null,cpm:null,cuom:'',cvista:'vig',cfin:null,ia:{},iames:'',iavista:'mov',iagen:false,iaerr:'',ult:{},L:null,edit:null,ven:null,tj:null,act:null,verPag:false};
+const S={tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,venc:null,cmes:'',cat:'',volver:'',cuo:null,dia:'',smk:'',ssub:'',svista:'mes',sanio:'',sprod:15,sup:null,smes:null,an:null,ames:'',sal:null,sali:-1,cq:null,cpm:null,cuom:'',cvista:'vig',cfin:null,ia:{},iames:'',iavista:'mov',iagen:false,iaerr:'',ult:{},L:null,edit:null,ven:null,tj:null,act:null,verPag:false};
 // Días hasta una fecha en palabras
 const enDias=n=>n===0?'Hoy':n===1?'Mañana':n===-1?'Ayer':n<0?`Hace ${-n} días`:`En ${n} días`;
 // Mes en curso 'aaaa-mm' según la hora del iPhone
@@ -847,10 +847,11 @@ function supMes(){
 }
 function selSuper(i){S.smk=S.smes.meses[i].k;S.ssub='';$('#view').innerHTML=vSuper(S.sup)}
 function vSuper(d){
+  if(S.svista==='anio')return S.ssub?vSuperSubAnio():vSuperAnio();
   if(S.ssub)return vSuperSub(d);
   const ms=(S.smes&&S.smes.meses)||[],m=supMes(),i=ms.findIndex(x=>x.k===m.k);
   const anual=d.subs.reduce((a,s)=>a+s.anual,0),esHoy=m.k===hoyK();
-  let h=`<div class="hero"><small>Súper en ${esc(mesTxt(m.k).split(' ')[0].toLowerCase())}${m.k.slice(0,4)!==hoyK().slice(0,4)?' '+m.k.slice(0,4):''}</small><b>${money(m.v)}</b><div class="usd">En el año: ${money(anual)}</div></div>`;
+  let h=segSuper()+`<div class="hero"><small>Súper en ${esc(mesTxt(m.k).split(' ')[0].toLowerCase())}${m.k.slice(0,4)!==hoyK().slice(0,4)?' '+m.k.slice(0,4):''}</small><b>${money(m.v)}</b><div class="usd">En el año: ${money(anual)}</div></div>`;
   if(ms.length)h+=`<div class="card"><h2>Por mes</h2>${barras(ms.map(x=>({v:x.v,l:mesCorto(x.k)})),i,'selSuper')}<p class="sub" style="margin-top:6px">Tocá un mes para ver sus subcategorías.</p></div>`;
   if(m.subs.length){const max=Math.max(...m.subs.map(s=>s.v),1);
     const an=n=>{const x=d.subs.find(s=>s.n.trim().toLowerCase()===n.trim().toLowerCase());return x?x.anual:0};
@@ -876,6 +877,50 @@ function vSuperSub(d){
   let h=`<div class="tools"><button class="chip" onclick="S.ssub='';$('#view').innerHTML=vSuper(S.sup)">‹ Volver</button><button class="chip on cat" onclick="S.ssub='';$('#view').innerHTML=vSuper(S.sup)"><span class="cdot" style="margin:0;background:${colCat(S.ssub)}"></span>${esc(S.ssub)}<span class="x">✕</span></button></div>`;
   h+=`<div class="hero"><small>${esc(S.ssub)} en ${esc(mesTxt(m.k).split(' ')[0].toLowerCase())}</small><b>${money(tot)}</b><div class="usd">${it.length} ${it.length===1?'producto':'productos'}${s&&s.anual?' · en el año '+money(s.anual):''}</div></div>`;
   h+=it.length?comprasSuper(it,false):'<div class="empty"><b>Sin productos</b>No hay compras de esta subcategoría en el mes.</div>';
+  return h;
+}
+
+/* ---------- Súper: acumulado del año ---------- */
+function verSuper(v){S.svista=v;S.ssub='';S.sprod=15;$('#view').innerHTML=vSuper(S.sup);window.scrollTo(0,0)}
+const segSuper=()=>`<div class="seg"><button class="${S.svista!=='anio'?'on':''}" onclick="verSuper('mes')">Por mes</button><button class="${S.svista==='anio'?'on':''}" onclick="verSuper('anio')">Acumulado del año</button></div>`;
+// Suma los meses del año elegido (los mismos datos de App_superMes, sin pedir nada nuevo)
+function supAnio(){
+  const ms=(S.smes&&S.smes.meses)||[],anios=[...new Set(ms.map(m=>m.k.slice(0,4)))].sort();
+  if(!anios.includes(S.sanio))S.sanio=anios.includes(hoyK().slice(0,4))?hoyK().slice(0,4):(anios[anios.length-1]||hoyK().slice(0,4));
+  const mm=ms.filter(m=>m.k.slice(0,4)===S.sanio),subs={},prods={};
+  const nk=t=>String(t||'').trim().toLowerCase().replace(/\s+/g,' ');
+  mm.forEach(m=>m.items.forEach(c=>{
+    const sn=c.sub||'Sin subcategoría';(subs[sn]=subs[sn]||{n:sn,v:0,c:0}).v+=c.m;subs[sn].c++;
+    const pk=nk(c.p)+'|'+nk(sn),p=prods[pk]=prods[pk]||{n:String(c.p||'').trim()||'(sin nombre)',sub:sn,v:0,c:0,ult:''};
+    p.v+=c.m;p.c++;if(c.f>p.ult)p.ult=c.f;}));
+  const ord=(a,b)=>b.v-a.v,v=mm.reduce((a,m)=>a+m.v,0);
+  return {anios,meses:mm,v,subs:Object.values(subs).filter(x=>x.v).sort(ord),prods:Object.values(prods).filter(x=>x.v).sort(ord)};
+}
+function filaProd(p,i,conSub){return `<div class="row"><div class="g"><div>${i+1}. ${esc(p.n)}</div><div class="sub">${conSub?`<span class="cdot" style="background:${colCat(p.sub)}"></span>${esc(p.sub)} · `:''}${p.c} ${p.c===1?'compra':'compras'}</div></div><div class="r">${money(p.v)}</div></div>`}
+function vSuperAnio(){
+  const a=supAnio(),n=a.meses.length,hoyA=hoyK().slice(0,4);
+  let h=segSuper();
+  if(a.anios.length>1)h+=`<div class="tools">${a.anios.map(y=>`<button class="chip ${y===S.sanio?'on':''}" onclick="S.sanio='${y}';S.sprod=15;$('#view').innerHTML=vSuper(S.sup)">${y}</button>`).join('')}</div>`;
+  const desde=n&&S.sanio!==hoyA&&a.meses[0].k.slice(5)!=='01'?' desde '+mesK(a.meses[0].k).toLowerCase():'';
+  h+=`<div class="hero"><small>Súper en ${S.sanio}${desde}</small><b>${money(a.v)}</b><div class="usd">${n?`Promedio por mes: ${money(a.v/n)} · ${n} ${n===1?'mes':'meses'}`:''}</div></div>`;
+  if(!a.subs.length)return h+'<div class="empty"><b>Sin compras</b>No hay compras de súper en este año.</div>';
+  const max=a.subs[0].v;
+  h+=`<div class="card"><h2>Subcategorías más consumidas</h2><p class="nota">Tocá una subcategoría para ver sus productos del año.</p>${a.subs.map((s,i)=>`<div class="row tap" style="display:block" data-sub="${esc(s.n)}" onclick="verSub(this.dataset.sub)"><div style="display:flex;gap:12px"><div class="g"><div>${i+1}. ${esc(s.n)}</div><div class="sub">${(s.v/(a.v||1)*100).toFixed(1).replace('.',',')}% · ${money(s.v/(n||1))} por mes</div></div><div class="r">${money(s.v)}</div></div><div class="prog"><i style="width:${Math.round(s.v/max*100)}%;background:${colCat(s.n)}"></i></div></div>`).join('')}</div>`;
+  const ps=a.prods.slice(0,S.sprod);
+  h+=`<div class="card"><h2>Productos con más gasto</h2>${ps.map((p,i)=>filaProd(p,i,true)).join('')}${a.prods.length>ps.length?`<button class="chip" style="width:100%;margin-top:10px;background:#2d373e" onclick="S.sprod=9999;$('#view').innerHTML=vSuper(S.sup)">Ver los ${a.prods.length} productos</button>`:''}</div>`;
+  const fr=a.prods.filter(p=>p.c>1).sort((x,y)=>y.c-x.c||y.v-x.v).slice(0,10);
+  if(fr.length)h+=`<div class="card"><h2>Lo que más se repite</h2>${fr.map((p,i)=>`<div class="row"><div class="g"><div>${i+1}. ${esc(p.n)}</div><div class="sub"><span class="cdot" style="background:${colCat(p.sub)}"></span>${esc(p.sub)} · ${money(p.v)} en total</div></div><div class="r">${p.c} veces</div></div>`).join('')}</div>`;
+  return h;
+}
+function vSuperSubAnio(){
+  const a=supAnio(),eq=(x,y)=>String(x).trim().toLowerCase()===String(y).trim().toLowerCase();
+  const ps=a.prods.filter(p=>eq(p.sub,S.ssub)),tot=ps.reduce((x,p)=>x+p.v,0),veces=ps.reduce((x,p)=>x+p.c,0);
+  let h=`<div class="tools"><button class="chip" onclick="S.ssub='';$('#view').innerHTML=vSuper(S.sup)">‹ Volver</button><button class="chip on cat" onclick="S.ssub='';$('#view').innerHTML=vSuper(S.sup)"><span class="cdot" style="margin:0;background:${colCat(S.ssub)}"></span>${esc(S.ssub)}<span class="x">✕</span></button></div>`;
+  h+=`<div class="hero"><small>${esc(S.ssub)} en ${S.sanio}</small><b>${money(tot)}</b><div class="usd">${ps.length} ${ps.length===1?'producto':'productos'} · ${veces} ${veces===1?'compra':'compras'}</div></div>`;
+  if(!ps.length)return h+'<div class="empty"><b>Sin productos</b>No hay compras de esta subcategoría en el año.</div>';
+  const pm=a.meses.map(m=>({l:mesCorto(m.k),v:m.items.filter(c=>eq(c.sub||'Sin subcategoría',S.ssub)).reduce((x,c)=>x+c.m,0)}));
+  if(pm.length>1)h+=`<div class="card"><h2>Por mes</h2>${barras(pm,-1,'')}</div>`;
+  h+=`<div class="card"><h2>Productos del año</h2>${ps.map((p,i)=>filaProd(p,i,false)).join('')}</div>`;
   return h;
 }
 
