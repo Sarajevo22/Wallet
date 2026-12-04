@@ -424,7 +424,7 @@ const IC={
  mas:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.2"/>'};
 const TABS=[['inicio','Inicio'],['movs','Movimientos'],['venc','Vencimientos'],['activos','Activos'],['mas','Más']];
 // [texto, pestaña] o [texto, número de fase si todavía no existe]
-const MENU=[['Análisis con IA','ia'],['Tarjetas','tarj'],['Cuotas','cuotas'],['Préstamo','prest'],['Mercadería','super'],['Resumen Anual','anual'],['Gastos por Categoría','consumos'],['Salario','salario'],['Inflación','ipc'],['Configuración','config']];
+const MENU=[['Análisis con IA','ia'],['Tarjetas','tarj'],['Cuotas','cuotas'],['Crédito','prest'],['Mercadería','super'],['Resumen Anual','anual'],['Gastos por Categoría','consumos'],['Salario','salario'],['Inflación','ipc'],['Configuración','config']];
 const S={tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,venc:null,cmes:'',cat:'',volver:'',cuo:null,dia:'',smk:'',ssub:'',gvista:'mes',ganio:'',gcat:'',svista:'mes',sanio:'',sprod:15,sup:null,smes:null,an:null,ames:'',sal:null,sali:-1,cq:null,cpm:null,cuom:'',cvista:'vig',cfin:null,ia:{},iames:'',iavista:'mov',iagen:false,iaerr:'',ult:{},L:null,edit:null,ven:null,tj:null,act:null,verPag:false};
 // Días hasta una fecha en palabras
 const enDias=n=>n===0?'Hoy':n===1?'Mañana':n===-1?'Ayer':n<0?`Hace ${-n} días`:`En ${n} días`;
@@ -491,7 +491,7 @@ async function go(tab,fresh,quieto){
       S.ia[S.iames]=r[0];S.iahist=r[1];
       if(S.tab==='ia')v.innerHTML=vIA();
     }else if(tab==='prest'){
-      $('#ttl').textContent='Préstamo';v.innerHTML=cargando;
+      $('#ttl').textContent='Crédito';v.innerHTML=cargando;
       v.innerHTML=vPrest(await run('App_prestamo',!!fresh));
     }
     else{
@@ -842,7 +842,7 @@ function vIA(){
   return h+(S.iavista==='act'?iaActivos(a):iaMovs(a))+iaPie(a)+iaHist();
 }
 
-/* ---------- Fase 2: Préstamo ---------- */
+/* ---------- Fase 2: Crédito (hoja Préstamo) ---------- */
 function vPrest(d){
   const pagadas=d.total-d.restantes;
   let h=`<div class="hero"><small>Deuda pendiente</small><b>${money(d.adeudado)}</b><div class="usd">${d.restantes} de ${d.total} cuotas por pagar</div></div>`;

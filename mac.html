@@ -511,7 +511,7 @@ function run(fn,...a){const m=API[fn],args={};m[1].forEach((p,i)=>{if(a[i])args[
 
 const S={cvista:'vig',cfin:null,ia:{},iames:'',iagen:false,iaerr:'',tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,ven:null,venc:null,cmes:'',L:null,ult:{},cat:'',volver:'',cuo:null};
 const SIDE=[['',[['inicio','Inicio'],['ia','Análisis con IA'],['movs','Movimientos',1],['venc','Vencimientos',1],['tarj','Tarjetas',1]]],
- ['Más',[['cuotas','Cuotas'],['prest','Préstamo'],['activos','Activos',1],['ipc','Inflación'],['super','Mercadería'],['anual','Resumen Anual'],['consumos','Gastos por Categoría'],['salario','Salario']]],
+ ['Más',[['cuotas','Cuotas'],['prest','Crédito'],['activos','Activos',1],['ipc','Inflación'],['super','Mercadería'],['anual','Resumen Anual'],['consumos','Gastos por Categoría'],['salario','Salario']]],
  ['',[['config','Configuración']]]];
 function nav(){
   $('#side').innerHTML='<div class="brand"><img src="icon-180.png" alt="">Billetera</div>'+SIDE.map(g=>(g[0]?`<h3>${g[0]}</h3>`:'<h3></h3>')+g[1].map(t=>`<button class="${S.tab===t[0]?'on':''}" onclick="${t[0]==='movs'?'S.cat=\'\';S.volver=\'\';':''}go('${t[0]}')">${t[1]}${t[2]?'<span class="ed">editable</span>':''}</button>`).join('')).join('');
@@ -734,7 +734,7 @@ async function go(tab,fresh,quieto){
   S.tab=tab;nav();if(!quieto)window.scrollTo(0,0);
   if(fresh)setTimeout(()=>sincronizar(),50);
   const v=$('#view');v.className=['ia','movs','venc','tarj','inicio','activos','super','cuotas','prest','anual','consumos','ipc','salario'].includes(tab)?'wide':'';$('#acts').innerHTML='';
-  const T={inicio:['Inicio','App_inicio',vInicioMac],cuotas:['Cuotas','App_cuotas',vCuotas],prest:['Préstamo','App_prestamo',vPrestMac],
+  const T={inicio:['Inicio','App_inicio',vInicioMac],cuotas:['Cuotas','App_cuotas',vCuotas],prest:['Crédito','App_prestamo',vPrestMac],
     activos:['Activos','App_activos',vActivos],ipc:['Inflación','App_ipc',vIpcMac],super:['Mercadería','App_super',vSuper],
     anual:['Resumen Anual','App_resumenAnual',vAnual],consumos:['Gastos por Categoría','App_resumenAnual',vConsumos],salario:['Salario','App_salario',vSalario]};
   try{
@@ -1426,7 +1426,7 @@ function vIA(){
   return h+dash(mes.length===4?iaAnual(a):iaMovs(a),iaActivos(a)+iaHist(),'minmax(0,1.3fr) minmax(0,1fr)')+iaPie(a);
 }
 
-/* Préstamo */
+/* Crédito (hoja Préstamo) */
 function vPrestMac(d){
   const pagadas=d.total-d.restantes;
   let h=`<div class="kpis">${kpi('Deuda pendiente',money(d.adeudado),`${d.restantes} de ${d.total} cuotas por pagar`,'',1)}${kpi('Pagado',money(d.pagado),`${pagadas} cuotas`,'pos')}${kpi('Deuda inicial',money(d.inicial),`${String(d.pct).replace('.',',')}% pagado`)}</div>`;
