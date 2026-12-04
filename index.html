@@ -1363,16 +1363,20 @@ async function asisPreguntar(q){
   const inp=$('#asq');q=String(q||(inp&&inp.value)||'').trim();if(!q||ASIS.cargando)return;
   if(inp){inp.value='';if(!ES_MAC)inp.blur()}
   if(!navigator.onLine){$('#asr').innerHTML=`<div class="as-q">${esc(q)}</div><div class="as-a neg">Sin conexión: el asistente necesita internet.</div>`;return}
-  ASIS.cargando=true;$('#isla').classList.add('piensa');
-  $('#asr').innerHTML=`<div class="as-q">${esc(q)}</div><div class="as-p">Buscando en tu planilla<i>.</i><i>.</i><i>.</i></div>`;
+  ASIS.cargando=true;ASIS.ultima=q;$('#isla').classList.add('piensa');
+  $('#asr').innerHTML=`<div class="as-q">${esc(q)}</div><div class="as-p" id="asp">Buscando en tu planilla<i>.</i><i>.</i><i>.</i></div>`;
+  // Si tarda, se avisa; a los 50 s se corta para que no quede colgado
+  const t1=setTimeout(()=>{const p=$('#asp');if(p)p.firstChild.textContent='La IA está pensando, un momento más'},9000);
+  let t2;
   try{
-    const r=await enviar('preguntar',{q:q,hist:ASIS.h.slice(-3)});
+    const r=await Promise.race([enviar('preguntar',{q:q,hist:ASIS.h.slice(-3)}),
+      new Promise((_,no)=>{t2=setTimeout(()=>no(new Error('La IA no contestó a tiempo. Probá de nuevo.')),50000)})]);
     ASIS.h.push({q:q,r:r.respuesta});ASIS.t=Date.now();
     ASIS.links=[r.ir].concat(r.otros||[]).filter(Boolean);
     if($('#asr'))$('#asr').innerHTML=`<div class="as-q">${esc(q)}</div><div class="as-a">${esc(r.respuesta)}</div>${asisLinks(r)}`;
   }catch(e){
-    if($('#asr'))$('#asr').innerHTML=`<div class="as-q">${esc(q)}</div><div class="as-a neg">${esc(e.message||e)}</div>`;
-  }finally{ASIS.cargando=false;const s=$('#isla');if(s)s.classList.remove('piensa')}
+    if($('#asr'))$('#asr').innerHTML=`<div class="as-q">${esc(q)}</div><div class="as-a neg">${esc(e.message||e)}</div><button type="button" class="as-b" onclick="asisPreguntar(ASIS.ultima)"><div><b>Reintentar</b><span>${esc(q)}</span></div></button>`;
+  }finally{clearTimeout(t1);clearTimeout(t2);ASIS.cargando=false;const s=$('#isla');if(s)s.classList.remove('piensa')}
 }
 function asisLinks(r){
   const fch=f=>{const p=f.split('-');return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('es-AR',{day:'numeric',month:'short',year:p[0]==String(new Date().getFullYear())?undefined:'numeric'}).replace('.','')};
