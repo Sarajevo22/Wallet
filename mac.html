@@ -289,6 +289,13 @@ details.imas[open] summary::after{content:''}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=(n,m)=>(n<0?'−':'')+(m==='USD'?'US$ ':'$')+Math.abs(n).toLocaleString('es-AR',{maximumFractionDigits:m==='USD'?2:0});
+// Textos de la planilla ("1.234,56 ARS / 7,89 USD") con el símbolo adelante, como el resto de la app: "$1.235 / US$ 7,89"
+function plataTxt(t){t=String(t||'');if(!/\d/.test(t)||/%/.test(t))return t;
+  const P=t.split('/').map(p=>{p=p.trim();if(!/\d/.test(p))return {s:p};
+    let x=p.replace(/[^0-9,.\-−]/g,'').replace('−','-');if(x.indexOf(',')>=0)x=x.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(x))x=x.replace(/\./g,'');
+    const n=parseFloat(x);if(isNaN(n))return {s:p};return {n,s:money(n,/usd|u\$s|us\$|d[óo]lar/i.test(p)?'USD':'ARS')}});
+  const Q=P.length>1?P.filter(q=>q.n!==0):P;// "US$ 0" de más no suma nada
+  return (Q.length?Q:P.slice(0,1)).map(q=>q.s).join(' / ')}
 const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
 const mesTxt=k=>{const p=k.split('-');return cap(new Date(p[0],p[1]-1,1).toLocaleDateString('es-AR',{month:'long',year:'numeric'}))};
 const diaTxt=f=>{const p=f.split('-');return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})};
@@ -563,7 +570,7 @@ function vInicio(d){
   if(tot>0)h+=`<div class="card"><h2>${esc(d.catsTitulo)}</h2>${d.catsNota?`<p class="nota">${esc(d.catsNota)}</p>`:''}${dona(d.cats,tot,d.mes)}${d.cats.map((c,i)=>`<div class="row tap" data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${d.mes}','inicio')" title="Ver movimientos"><span class="dot" style="background:${COL[i%COL.length]}"></span><div class="g"><div>${esc(c.n)}</div></div><div class="r">${money(c.v)}<div class="sub">${(c.v/tot*100).toFixed(1).replace('.',',')}%${c.usd?` · ${money(c.usd,'USD')}`:''}</div></div></div>`).join('')}</div>`;
   if(d.venc.filter(x=>x.ars||x.usd).length)h+=`<div class="card"><h2>Próximos vencimientos</h2>${d.venc.filter(x=>x.ars||x.usd).map(x=>`<div class="row"><div class="ic${x.vencido?' late':''}" style="font-size:12px;text-align:center;line-height:1.1">${esc(corto(x.f))}</div><div class="g"><div>${esc(x.item)}</div><div class="sub${x.vencido?' neg':''}">${x.vencido?'Vencido · ':''}${esc(x.cat)}</div></div><div class="r">${x.ars?money(x.ars):''}${x.usd?`<div class="sub">${money(x.usd,'USD')}</div>`:''}</div></div>`).join('')}</div>`;
   (d.secciones||[]).forEach(s=>{
-    h+=`<div class="card"><h2>${esc(s.titulo)}</h2>${s.filas.map(f=>`<div class="row"><div class="g"><div>${esc(f.label)}</div></div><div class="r om">${esc(f.texto)}</div></div>`).join('')}</div>`;
+    h+=`<div class="card"><h2>${esc(s.titulo)}</h2>${s.filas.map(f=>`<div class="row"><div class="g"><div>${esc(f.label)}</div></div><div class="r om">${esc(plataTxt(f.texto))}</div></div>`).join('')}</div>`;
   });
   return h;
 }
@@ -893,7 +900,7 @@ function iniViene(d,tj){
 // Resto del Dashboard (carteras, saldo líquido, estimado del mes próximo), plegado
 function iniMas(d){
   const S2=(d.secciones||[]).filter(s=>!/mes en curso|vencimientos de hoy/i.test(s.titulo));if(!S2.length)return '';
-  return `<details class="card imas"><summary>Más datos</summary>${S2.map(s=>`<div class="ism">${esc(s.titulo)}</div>${s.filas.map(f=>`<div class="kv"><span>${esc(f.label)}</span><i class="om">${esc(f.texto)}</i></div>`).join('')}`).join('')}</details>`;
+  return `<details class="card imas"><summary>Más datos</summary>${S2.map(s=>`<div class="ism">${esc(s.titulo)}</div>${s.filas.map(f=>`<div class="kv"><span>${esc(f.label)}</span><i class="om">${esc(plataTxt(f.texto))}</i></div>`).join('')}`).join('')}</details>`;
 }
 
 /* ---------- Movimientos (editable) ---------- */
