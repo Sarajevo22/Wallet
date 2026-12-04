@@ -102,15 +102,15 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .ic svg{width:34px;height:34px;display:block}
 .ic.logo{background:#2d373e}
 /* Calendario de Movimientos */
-.cal{padding:14px 12px 10px}
+.cal{padding:8px 10px 6px}
 .cal .wd,.cal .ds{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
-.cal .wd span{color:var(--mu);font-size:12px;padding-bottom:6px}
-.cal .ds button{position:relative;border:0;background:none;color:var(--tx);font:inherit;font-size:15px;height:40px;margin:1px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.cal .wd span{color:var(--mu);font-size:10px;padding-bottom:2px}
+.cal .ds button{position:relative;border:0;background:none;color:var(--tx);font:inherit;font-size:13px;height:28px;margin:0 2px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1}
 .cal .ds button:disabled{color:#4f5c65}
 .cal .ds button.hoy{box-shadow:inset 0 0 0 1.5px var(--line)}
 .cal .ds button.on{background:#e9eef1;color:#12161a;font-weight:600}
-.cal .ds i{display:flex;gap:2px;height:4px}
-.cal .ds i b{width:4px;height:4px;border-radius:50%}
+.cal .ds i{display:flex;gap:2px;height:3px}
+.cal .ds i b{width:3px;height:3px;border-radius:50%}
 .cal .ds button:not(:disabled):active{opacity:.6}
 
 .card.flash{animation:flash 1.2s ease}
@@ -992,7 +992,7 @@ function vConsumos(d){
   let h=segGastos()+`<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><button class="chip" ${i>0?'onclick="movGastos(-1)"':'disabled style="opacity:.35"'}>‹</button><div style="flex:1;text-align:center;font-weight:600">${mesK(m.k)}${m.k===hoyK()?' <span class="sub">(en curso)</span>':''}</div><button class="chip" ${i<ms.length-1?'onclick="movGastos(1)"':'disabled style="opacity:.35"'}>›</button></div>`;
   h+=`<div class="hero"><small>Gasto de ${esc(mesTxt(m.k).split(' ')[0].toLowerCase())}</small><b>${money(tot)}</b><div class="usd">Incluye las cuotas con tarjeta del mes</div></div>`;
   h+=`<div class="card"><h2>Por categoría</h2><p class="nota">Tocá una categoría para ver sus movimientos.</p>${cats.map(c=>{const a=ant(c.n),dif=a?Math.round((c.v-a)/a*100):null;
-    return `<div class="row tap" style="display:block" data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${m.k}','consumos')"><div style="display:flex;gap:12px"><div class="g"><div>${esc(c.n)}</div><div class="sub">${(c.v/tot*100).toFixed(1).replace('.',',')}%${dif!=null?` · <span class="${dif>0?'neg':'pos'}">${dif>0?'+':''}${dif}%</span> vs. mes anterior`:''}</div></div><div class="r">${money(c.v)}${c.usd?`<div class="sub">${money(c.usd,'USD')}</div>`:''}</div></div><div class="prog"><i style="width:${Math.round(c.v/max*100)}%;background:${colCat(c.n)}"></i></div></div>`}).join('')}</div>`;
+    return `<div class="row tap" style="display:block" data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${m.k}','consumos')"><div style="display:flex;gap:12px"><div class="g"><div>${esc(c.n)}</div><div class="sub">${(c.v/tot*100).toFixed(1).replace('.',',')}% del total${dif!=null&&prev?` · <span class="${dif>0?'neg':'pos'}">${dif===0?'igual que':Math.abs(dif)+'% '+(dif>0?'más':'menos')+' que'} ${esc(mesCorto(prev.k))}</span>`:''}</div></div><div class="r">${money(c.v)}${c.usd?`<div class="sub">${money(c.usd,'USD')}</div>`:''}</div></div><div class="prog"><i style="width:${Math.round(c.v/max*100)}%;background:${colCat(c.n)}"></i></div></div>`}).join('')}</div>`;
   if(pt)h+=`<div class="card"><div class="kv"><span>Pago de tarjetas (sale de la cuenta)</span>${money(pt.v)}</div></div>`;
   return h;
 }
