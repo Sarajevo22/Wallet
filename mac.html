@@ -660,7 +660,7 @@ function vActivos(d){
 }
 function vIpc(d){
   let h=seg2(['activos','Activos'],['ipc','Inflación'],'ipc');
-  if(d.kpis.length)h+=`<div class="two">${d.kpis.map(k=>`<div class="card"><small>${esc(cap(k.k.toLowerCase()))}</small><b class="${/real|cartera/i.test(k.k)?pctCls(k.v):''}">${esc(k.v)}</b><div class="sub" style="margin-top:4px">${esc(k.nota)}</div></div>`).join('')}</div>`;
+  if(d.kpis.length)h+=`<div class="two">${ipcKpis(d).map(k=>`<div class="card"><small>${esc(cap(k.k.toLowerCase()))}</small><b class="${/real|cartera/i.test(k.k)?pctCls(k.v):''}">${esc(k.v)}</b><div class="sub" style="margin-top:4px">${esc(k.nota)}</div></div>`).join('')}</div>`;
   if(d.meses.length){
     h+=`<div class="card"><h2>IPC mensual ${esc(d.meses[0].k.slice(0,4))}</h2>${barras(d.meses.filter(m=>m.ipc).map(m=>({v:pctNum(m.ipc),l:mesCorto(m.k)})),-1)}${d.meses.slice().reverse().map(m=>`<div class="row"><div class="g"><div>${mesK(m.k)}${/curso/i.test(m.est)?'<span class="tag blue">En curso</span>':''}</div><div class="sub">IPC ${esc(m.ipc||'—')}${m.acum?' · acum. '+esc(m.acum):''}</div></div><div class="r">${m.cart?`<span class="${pctCls(m.cart)}">${esc(m.cart)}</span>`:'—'}<div class="sub">${m.realAcum?'real acum. '+esc(m.realAcum):'cartera'}</div></div></div>`).join('')}</div>`;
   }
@@ -1485,7 +1485,7 @@ function vConsumosMac(){
 function vIpcMac(d){
   S.ipcD=d;
   let h=seg2(['activos','Activos'],['ipc','Inflación'],'ipc');
-  if(d.kpis.length)h+=`<div class="kpis" style="grid-template-columns:repeat(${Math.min(d.kpis.length,4)},1fr)">${d.kpis.map(k=>kpi(esc(cap(k.k.toLowerCase())),esc(k.v),esc(k.nota),/real|cartera/i.test(k.k)?pctCls(k.v):'')).join('')}</div>`;
+  if(d.kpis.length)h+=`<div class="kpis" style="grid-template-columns:repeat(${Math.min(d.kpis.length,4)},1fr)">${ipcKpis(d).map(k=>kpi(esc(cap(k.k.toLowerCase())),esc(k.v),esc(k.nota),/real|cartera/i.test(k.k)?pctCls(k.v):'')).join('')}</div>`;
   let izq='',der='';
   if(d.meses.length){
     const x=ipcDetalle(d);if(x.bar)izq+=`<div class="card">${x.bar}${x.det}</div>`;
@@ -1519,6 +1519,15 @@ function vSalarioMac(){
 
 // Inflación: tocar una barra muestra los datos de ese mes
 function selIpc(i){S.ipci=i;$('#view').innerHTML=vIpcMac(S.ipcD)}
+// Indicadores de arriba con el período real de cada uno (la cartera y el real cubren meses distintos)
+function ipcKpis(d){
+  const rango=f=>{const ms=d.meses.filter(f);if(!ms.length)return '';const a=mesCorto(ms[0].k),b=mesCorto(ms[ms.length-1].k);return a===b?a:a+' a '+b};
+  const enCurso=d.meses.some(m=>m.cart&&/curso/i.test(m.est));
+  return d.kpis.map(k=>/^inflaci/i.test(k.k)?{k:k.k,v:k.v,nota:(rango(m=>m.ipc)?cap(rango(m=>m.ipc))+' · ':'')+'IPC del INDEC'}
+    :/^cartera acum/i.test(k.k)?{k:'Rendimiento cartera '+k.k.replace(/\D/g,''),v:k.v,nota:cap(rango(m=>m.cart))+' · sin descontar inflación'+(enCurso?' (mes en curso parcial)':'')}
+    :/^real cartera/i.test(k.k)?{k:'Rendimiento real '+k.k.replace(/\D/g,''),v:k.v,nota:cap(rango(m=>m.realMes))+' · descontada la inflación (meses con IPC publicado)'}
+    :k);
+}
 function ipcDetalle(d){
   const ms=d.meses.filter(m=>m.ipc);if(!ms.length)return {bar:'',det:''};
   if(S.ipci==null||S.ipci<0||S.ipci>=ms.length)S.ipci=ms.length-1;const m=ms[S.ipci];
