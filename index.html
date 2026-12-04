@@ -421,8 +421,8 @@ const IC={
  mas:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.2"/>'};
 const TABS=[['inicio','Inicio'],['movs','Movimientos'],['venc','Vencimientos'],['activos','Activos'],['mas','Más']];
 // [texto, pestaña] o [texto, número de fase si todavía no existe]
-const MENU=[['Análisis con IA','ia'],['Tarjetas','tarj'],['Cuotas','cuotas'],['Préstamo','prest'],['Súper','super'],['Resumen Anual','anual'],['Consumos por categoría','consumos'],['Salario','salario'],['Inflación','ipc'],['Configuración','config']];
-const S={tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,venc:null,cmes:'',cat:'',volver:'',cuo:null,dia:'',smk:'',ssub:'',svista:'mes',sanio:'',sprod:15,sup:null,smes:null,an:null,ames:'',sal:null,sali:-1,cq:null,cpm:null,cuom:'',cvista:'vig',cfin:null,ia:{},iames:'',iavista:'mov',iagen:false,iaerr:'',ult:{},L:null,edit:null,ven:null,tj:null,act:null,verPag:false};
+const MENU=[['Análisis con IA','ia'],['Tarjetas','tarj'],['Cuotas','cuotas'],['Préstamo','prest'],['Súper','super'],['Resumen Anual','anual'],['Gastos por Categoría','consumos'],['Salario','salario'],['Inflación','ipc'],['Configuración','config']];
+const S={tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,venc:null,cmes:'',cat:'',volver:'',cuo:null,dia:'',smk:'',ssub:'',gvista:'mes',ganio:'',gcat:'',svista:'mes',sanio:'',sprod:15,sup:null,smes:null,an:null,ames:'',sal:null,sali:-1,cq:null,cpm:null,cuom:'',cvista:'vig',cfin:null,ia:{},iames:'',iavista:'mov',iagen:false,iaerr:'',ult:{},L:null,edit:null,ven:null,tj:null,act:null,verPag:false};
 // Días hasta una fecha en palabras
 const enDias=n=>n===0?'Hoy':n===1?'Mañana':n===-1?'Ayer':n<0?`Hace ${-n} días`:`En ${n} días`;
 // Mes en curso 'aaaa-mm' según la hora del iPhone
@@ -493,7 +493,7 @@ async function go(tab,fresh,quieto){
     else{
       // Fase 3: [título, función del servidor, vista]
       const P={activos:['Activos','App_activos',vActivos],ipc:['Inflación','App_ipc',vIpc],super:['Súper','App_super',vSuper],
-        anual:['Resumen Anual','App_resumenAnual',vAnual],consumos:['Consumos por categoría','App_resumenAnual',vConsumos],salario:['Salario','App_salario',vSalario]}[tab];
+        anual:['Resumen Anual','App_resumenAnual',vAnual],consumos:['Gastos por Categoría','App_resumenAnual',vConsumos],salario:['Salario','App_salario',vSalario]}[tab];
       if(tab==='config'){config();return}
       if(!P)return;
       $('#ttl').textContent=P[0];v.innerHTML=cargando;
@@ -936,21 +936,54 @@ function vAnual(d){
   h+=`<div class="card"><h2>Gasto por mes</h2>${barras(d.meses.map(x=>({v:x.gas?x.gas.ars:0,l:mesCorto(x.k)})),i,'selAnual')}<p class="sub" style="margin-top:6px">Tocá un mes para ver su detalle.${d.corte?` Desde el ${esc(d.corte)} el gasto cuenta el pago de las tarjetas, no cada compra.`:''}</p></div>`;
   h+=`<div class="card"><h2>${mesK(m.k)}</h2><div class="kv"><span>Ingreso</span><div class="r pos">${ppal(m.ing)}${usdSub(m.ing)}</div></div><div class="kv"><span>Gasto</span><div class="r">${ppal(m.gas)}${usdSub(m.gas)}</div></div><div class="kv"><span>Saldo</span><div class="r ${m.sal&&m.sal.ars<0?'neg':''}">${ppal(m.sal)}${usdSub(m.sal)}</div></div></div>`;
   const cats=m.cats.filter(c=>!/^pago tarjeta$/i.test(c.n));
-  if(cats.length)h+=`<div class="card"><h2>Principales consumos</h2>${cats.slice(0,4).map(c=>`<div class="row tap" data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${m.k}','anual')"><span class="dot" style="background:${colCat(c.n)}"></span><div class="g"><div>${esc(c.n)}</div></div><div class="r">${money(c.v)}</div></div>`).join('')}<button class="chip" style="width:100%;margin-top:10px;background:#2d373e" onclick="S.cmes='${m.k}';go('consumos')">Ver todas las categorías</button></div>`;
+  if(cats.length)h+=`<div class="card"><h2>Principales gastos</h2>${cats.slice(0,4).map(c=>`<div class="row tap" data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${m.k}','anual')"><span class="dot" style="background:${colCat(c.n)}"></span><div class="g"><div>${esc(c.n)}</div></div><div class="r">${money(c.v)}</div></div>`).join('')}<button class="chip" style="width:100%;margin-top:10px;background:#2d373e" onclick="S.cmes='${m.k}';go('consumos')">Ver todas las categorías</button></div>`;
   return h;
 }
 
-/* ---------- Consumos por categoría ---------- */
+/* ---------- Gastos por categoría ---------- */
+// Gastos por categoría: suma del año (meses hasta el actual, sin Pago Tarjeta) con los datos de App_resumenAnual
+function gastosAnio(meses){
+  const ms=meses.filter(m=>(m.cats||[]).length&&m.k<=hoyK()),anios=[...new Set(ms.map(m=>m.k.slice(0,4)))].sort();
+  if(!anios.includes(S.ganio))S.ganio=anios.includes(hoyK().slice(0,4))?hoyK().slice(0,4):(anios[anios.length-1]||hoyK().slice(0,4));
+  const mm=ms.filter(m=>m.k.slice(0,4)===S.ganio),cs={};let pt=0;
+  mm.forEach(m=>m.cats.forEach(c=>{if(/^pago tarjeta$/i.test(c.n)){pt+=c.v;return}
+    const x=cs[c.n]=cs[c.n]||{n:c.n,v:0,usd:0,ms:{}};x.v+=c.v;x.usd+=c.usd||0;x.ms[m.k]=(x.ms[m.k]||0)+c.v;}));
+  const cats=Object.values(cs).filter(c=>c.v).sort((a,b)=>b.v-a.v);
+  return {anios,meses:mm,cats,v:cats.reduce((a,c)=>a+c.v,0),pt};
+}
+const pct1=(v,t)=>(v/(t||1)*100).toFixed(1).replace('.',',')+'%';
+function verGastos(v){S.gvista=v;S.gcat='';$('#view').innerHTML=vConsumos(S.cons);window.scrollTo(0,0)}
+function verGCat(n){S.gcat=n;$('#view').innerHTML=vConsumos(S.cons);window.scrollTo(0,0)}
+const segGastos=()=>`<div class="seg"><button class="${S.gvista!=='anio'?'on':''}" onclick="verGastos('mes')">Por mes</button><button class="${S.gvista==='anio'?'on':''}" onclick="verGastos('anio')">Acumulado del año</button></div>`;
+function vGastosAnio(d){
+  const a=gastosAnio(d.meses),n=a.meses.length;let h=segGastos();
+  if(a.anios.length>1)h+=`<div class="tools">${a.anios.map(y=>`<button class="chip ${y===S.ganio?'on':''}" onclick="S.ganio='${y}';S.gcat='';$('#view').innerHTML=vConsumos(S.cons)">${y}</button>`).join('')}</div>`;
+  if(S.gcat){const c=a.cats.find(x=>x.n===S.gcat);
+    h=`<div class="tools"><button class="chip" onclick="S.gcat='';$('#view').innerHTML=vConsumos(S.cons)">‹ Volver</button><button class="chip on cat" onclick="S.gcat='';$('#view').innerHTML=vConsumos(S.cons)"><span class="cdot" style="margin:0;background:${colCat(S.gcat)}"></span>${esc(S.gcat)}<span class="x">✕</span></button></div>`;
+    if(!c)return h+'<div class="empty"><b>Sin gastos</b>No hay gastos de esta categoría en el año.</div>';
+    const pm=a.meses.map(m=>({k:m.k,l:mesCorto(m.k),v:c.ms[m.k]||0}));
+    h+=`<div class="hero"><small>${esc(c.n)} en ${S.ganio}</small><b>${money(c.v)}</b><div class="usd">${pct1(c.v,a.v)} del total · ${money(c.v/(n||1))} por mes${c.usd?' · '+money(c.usd,'USD'):''}</div></div>`;
+    if(pm.length>1)h+=`<div class="card"><h2>Por mes</h2>${barras(pm,-1,'')}</div>`;
+    h+=`<div class="card"><h2>Mes por mes</h2><p class="nota">Tocá un mes para ver sus movimientos.</p>${pm.slice().reverse().map(x=>`<div class="row tap" data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${x.k}','consumos')"><div class="g"><div>${esc(mesTxt(x.k))}</div></div><div class="r">${money(x.v)}</div></div>`).join('')}</div>`;
+    return h;}
+  h+=`<div class="hero"><small>Gasto en ${S.ganio}</small><b>${money(a.v)}</b><div class="usd">${n?`Promedio por mes: ${money(a.v/n)} · ${n} ${n===1?'mes':'meses'}`:''}</div></div>`;
+  if(!a.cats.length)return h+'<div class="empty"><b>Sin datos</b>No hay gastos por categoría en este año.</div>';
+  const max=a.cats[0].v;
+  h+=`<div class="card"><h2>Categorías con más gasto</h2><p class="nota">Tocá una categoría para verla mes por mes.</p>${a.cats.map((c,i)=>`<div class="row tap" style="display:block" data-cat="${esc(c.n)}" onclick="verGCat(this.dataset.cat)"><div style="display:flex;gap:12px"><div class="g"><div>${i+1}. ${esc(c.n)}</div><div class="sub">${pct1(c.v,a.v)} · ${money(c.v/(n||1))} por mes</div></div><div class="r">${money(c.v)}${c.usd?`<div class="sub">${money(c.usd,'USD')}</div>`:''}</div></div><div class="prog"><i style="width:${Math.round(c.v/max*100)}%;background:${colCat(c.n)}"></i></div></div>`).join('')}</div>`;
+  if(a.pt)h+=`<div class="card"><div class="kv"><span>Pago de tarjetas en el año (sale de la cuenta)</span>${money(a.pt)}</div></div>`;
+  return h;
+}
 function vConsumos(d){
+  S.cons=d;if(S.gvista==='anio')return vGastosAnio(d);
   const ms=d.meses.filter(m=>m.cats.length);
-  if(!ms.length)return '<div class="empty"><b>Sin datos</b>No hay consumos por categoría cargados.</div>';
+  if(!ms.length)return '<div class="empty"><b>Sin datos</b>No hay gastos por categoría cargados.</div>';
   if(!S.cmes||!ms.find(m=>m.k===S.cmes))S.cmes=ms[ms.length-1].k;
   const i=ms.findIndex(m=>m.k===S.cmes),m=ms[i],prev=ms[i-1];
   const cats=m.cats.filter(c=>!/^pago tarjeta$/i.test(c.n)),pt=m.cats.find(c=>/^pago tarjeta$/i.test(c.n));
   const tot=cats.reduce((a,c)=>a+c.v,0),max=Math.max(...cats.map(c=>c.v),1);
   const ant=n=>{const c=prev&&prev.cats.find(x=>x.n===n);return c?c.v:null};
-  let h=`<div class="tools"><select onchange="S.cmes=this.value;go('consumos')">${ms.slice().reverse().map(x=>`<option value="${x.k}" ${x.k===m.k?'selected':''}>${mesK(x.k)}</option>`).join('')}</select></div>`;
-  h+=`<div class="hero"><small>Consumo de ${esc(mesTxt(m.k).split(' ')[0].toLowerCase())}</small><b>${money(tot)}</b><div class="usd">Incluye las cuotas con tarjeta del mes</div></div>`;
+  let h=segGastos()+`<div class="tools"><select onchange="S.cmes=this.value;go('consumos')">${ms.slice().reverse().map(x=>`<option value="${x.k}" ${x.k===m.k?'selected':''}>${mesK(x.k)}</option>`).join('')}</select></div>`;
+  h+=`<div class="hero"><small>Gasto de ${esc(mesTxt(m.k).split(' ')[0].toLowerCase())}</small><b>${money(tot)}</b><div class="usd">Incluye las cuotas con tarjeta del mes</div></div>`;
   h+=`<div class="card"><h2>Por categoría</h2><p class="nota">Tocá una categoría para ver sus movimientos.</p>${cats.map(c=>{const a=ant(c.n),dif=a?Math.round((c.v-a)/a*100):null;
     return `<div class="row tap" style="display:block" data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${m.k}','consumos')"><div style="display:flex;gap:12px"><div class="g"><div>${esc(c.n)}</div><div class="sub">${(c.v/tot*100).toFixed(1).replace('.',',')}%${dif!=null?` · <span class="${dif>0?'neg':'pos'}">${dif>0?'+':''}${dif}%</span> vs. mes anterior`:''}</div></div><div class="r">${money(c.v)}${c.usd?`<div class="sub">${money(c.usd,'USD')}</div>`:''}</div></div><div class="prog"><i style="width:${Math.round(c.v/max*100)}%;background:${colCat(c.n)}"></i></div></div>`}).join('')}</div>`;
   if(pt)h+=`<div class="card"><div class="kv"><span>Pago de tarjetas (sale de la cuenta)</span>${money(pt.v)}</div></div>`;
