@@ -1084,6 +1084,7 @@ async function guardarVencNuevo(){
   const a={item:$('#nI').value.trim(),cat:$('#nC').value.trim()};
   const tarjeta=$('#vF').disabled;
   try{
+    if(a.item)a.item=a.item.charAt(0).toUpperCase()+a.item.slice(1); // siempre con mayúscula inicial
     if(!a.item)throw new Error('Falta el ítem');if(!a.cat)throw new Error('Falta la categoría');
     if(!tarjeta){
       a.f=$('#vF').value;if(!a.f)throw new Error('Falta la fecha');
