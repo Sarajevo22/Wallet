@@ -673,7 +673,7 @@ function vVencLista(d){
   let h=`<div class="hero"><small>Pendiente de pago</small><b>${money(d.totalPend.ars)}</b>${d.totalPend.usd?`<div class="usd">${money(d.totalPend.usd,'USD')}</div>`:''}</div>`;
   const fila=x=>{
     const late=!x.pagado&&x.dias<0,soon=!x.pagado&&x.dias>=0&&x.dias<=3;
-    const tag=x.pagado?'':late?'<span class="tag red">Vencido</span>':soon?`<span class="tag blue">${enDias(x.dias)}</span>`:'';
+    const tag=x.pagado?'':late?'<span class="tag red">Vencido</span>':!x.pagado&&x.dias===0?'<span class="tag red">Vence hoy</span>':soon?`<span class="tag blue">${enDias(x.dias)}</span>`:'';
     const sub=[x.cat,x.pagado||late||soon?'':enDias(x.dias),x.cierre?`cierra ${corto(x.cierre)}`:''].filter(Boolean).join(' · ');
     return `<div class="row"><div class="ic${late?' late':''}" style="font-size:12px;text-align:center;line-height:1.1">${esc(corto(x.f))}</div><div class="g"><div>${esc(x.item)}${tag}</div><div class="sub">${esc(sub)}</div></div><div class="r">${monto(x.ars,x.usd)}</div></div>`;
   };
@@ -1356,18 +1356,18 @@ function vVencEd(){
   let h=`<div class="hero"><small>Pendiente de pago</small><b>${money(tot.ars)}</b>${tot.usd?`<div class="usd">${money(tot.usd,'USD')}</div>`:''}</div>`;
   h+=pend.length?`<div class="card"><h2>Pendientes</h2>${pend.map(filaV).join('')}</div>`:'<div class="empty"><b>Todo pago</b>No hay vencimientos pendientes.</div>';
   if(pag.length)h+=`<div class="card"><details${S.verPag?' open':''} ontoggle="S.verPag=this.open"><summary>Pagados (${pag.length}) ›</summary>${pag.map(filaV).join('')}</details></div>`;
-  h+=`<button class="btn add" onclick="formVencNuevo()">+ Nuevo vencimiento</button><p class="sub" style="text-align:center;margin-top:10px">Tocá el interruptor para marcar pagado (carga el pago en Movimientos). Tocá el vencimiento para editarlo.</p>`;
+  h+=`<button class="btn add" onclick="formVencNuevo()">+ Nuevo vencimiento</button><p class="sub" style="text-align:center;margin-top:10px">Tocá el interruptor para marcar pagado (carga el pago en Movimientos). Tocá un vencimiento manual para editarlo.</p>`;
   return h;
 }
 function filaV(x){
   const late=!x.pagado&&x.dias!=null&&x.dias<0,soon=!x.pagado&&x.dias!=null&&x.dias>=0&&x.dias<=3;
-  const tag=x.pagado?'':late?'<span class="tag red">Vencido</span>':soon?`<span class="tag blue">${enDias(x.dias)}</span>`:'';
+  const tag=x.pagado?'':late?'<span class="tag red">Vencido</span>':!x.pagado&&x.dias===0?'<span class="tag red">Vence hoy</span>':soon?`<span class="tag blue">${enDias(x.dias)}</span>`:'';
   const sub=[x.cat,x.pagado||late||soon||x.dias==null?'':enDias(x.dias)].filter(Boolean).join(' · ');
-  return `<div class="row tap0" onclick="accVenc(${x.fila})"><div class="ic${late?' late':''}" style="font-size:12px;text-align:center;line-height:1.1">${x.f?esc(corto(x.f)):'—'}</div><div class="g"><div>${esc(x.item)}${tag}${x.pend?'<span class="tag blue">Sin sincronizar</span>':''}</div><div class="sub">${esc(sub)}</div></div><div class="r">${monto(x.ars,x.usd)}</div><button class="sw ${x.pagado?'on':''}" aria-label="${x.pagado?'Marcar pendiente':'Marcar pagado'}" onclick="event.stopPropagation();pagado(${x.fila},this)"></button></div>`;
+  return `<div class="row${autoV(x)?'':' tap0'}"${autoV(x)?'':` onclick="accVenc(${x.fila})"`}><div class="ic${late?' late':''}" style="font-size:12px;text-align:center;line-height:1.1">${x.f?esc(corto(x.f)):'—'}</div><div class="g"><div>${esc(x.item)}${tag}${x.pend?'<span class="tag blue">Sin sincronizar</span>':''}</div><div class="sub">${esc(sub)}</div></div><div class="r">${monto(x.ars,x.usd)}</div><button class="sw ${x.pagado?'on':''}" aria-label="${x.pagado?'Marcar pendiente':'Marcar pagado'}" onclick="event.stopPropagation();pagado(${x.fila},this)"></button></div>`;
 }
 const vencDe=fila=>S.ven.items.find(i=>i.fila===fila);
 function accVenc(fila){
-  const x=vencDe(fila);if(!x)return;S.edit=x;
+  const x=vencDe(fila);if(!x||autoV(x))return;S.edit=x;
   const edit=x.ed.f||x.ed.ars||x.ed.usd;
   abrir(`<h2>${esc(x.item)}</h2><p class="info" style="margin-top:-4px">${esc(x.cat)}${x.f?' · vence '+esc(corto(x.f)):''} · ${x.pagado?'pagado':'pendiente'}</p><div class="btns">
   ${edit?`<button class="btn pri" onclick="formVenc(${fila})">Editar fecha y monto</button>`:'<p class="sub" style="text-align:center">La fecha y el monto se calculan solos (tarjeta o préstamo).</p>'}
