@@ -568,6 +568,11 @@ function dona(cats,tot,mes){
 }
 
 // Tocar una categoría (Inicio o Consumos) abre Movimientos de ese mes filtrado
+// Flechas ‹ › para pasar de mes en Movimientos (en vez del desplegable)
+function navMes(m){
+  const ms=m.meses.slice().sort(),i=ms.indexOf(m.mes),pv=ms[i-1],nx=ms[i+1];
+  return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><button class="chip" title="Mes anterior" ${pv?`onclick="S.mes='${pv}';go('movs')"`:'disabled style="opacity:.35"'}>‹</button><div style="flex:1;text-align:center;font-weight:600">${esc(mesTxt(m.mes))}</div><button class="chip" title="Mes siguiente" ${nx?`onclick="S.mes='${nx}';go('movs')"`:'disabled style="opacity:.35"'}>›</button></div>`;
+}
 function verCat(n,mes,desde){S.cat=n;S.mes=mes||S.mes;S.tipo='Todos';S.q='';S.volver=desde||'';go('movs')}
 // Desde la barra de abajo: siempre el mes en curso, con el día de hoy marcado
 function verMovs(){S.cat='';S.volver='';S.mes='';S.dia=hoyF();go('movs')}
@@ -587,7 +592,7 @@ const mismaCat=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().
 function vMovs(){
   const m=S.mov;
   const filtro=S.cat?`<div class="tools">${S.volver?`<button class="chip" onclick="go(S.volver)">‹ Volver</button>`:''}<button class="chip on cat" onclick="quitarCat()"><span class="cdot" style="margin:0;background:${colCat(S.cat)}"></span>${esc(S.cat)}<span class="x">✕</span></button></div><div id="rescat"></div>`:'';
-  return filtro+`<div class="tools"><select onchange="S.mes=this.value;go('movs')">${m.meses.map(k=>`<option value="${k}" ${k===m.mes?'selected':''}>${esc(mesTxt(k))}</option>`).join('')}</select><button class="chip" onclick="irHoy()">Hoy</button>${['Todos','Gasto','Ingreso'].map(t=>`<button class="chip ${S.tipo===t?'on':''}" onclick="S.tipo='${t}';document.querySelectorAll('.tools .chip[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='${t}'));lista()" data-t="${t}">${t==='Todos'?'Todos':t+'s'}</button>`).join('')}</div><div id="cal" class="card cal"></div><input id="q" type="search" placeholder="Buscar descripción, cuenta o categoría" oninput="S.q=this.value;lista()" value="${esc(S.q)}"><div id="lista"></div>`;
+  return filtro+`${navMes(m)}<div class="tools"><button class="chip" onclick="irHoy()">Hoy</button>${['Todos','Gasto','Ingreso'].map(t=>`<button class="chip ${S.tipo===t?'on':''}" onclick="S.tipo='${t}';document.querySelectorAll('.tools .chip[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='${t}'));lista()" data-t="${t}">${t==='Todos'?'Todos':t+'s'}</button>`).join('')}</div><div id="cal" class="card cal"></div><input id="q" type="search" placeholder="Buscar descripción, cuenta o categoría" oninput="S.q=this.value;lista()" value="${esc(S.q)}"><div id="lista"></div>`;
 }
 // Movimientos del mes con los filtros activos (categoría, tipo y búsqueda)
 function filtrados(){

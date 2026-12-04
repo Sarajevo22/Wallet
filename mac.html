@@ -878,6 +878,11 @@ const aTxt=n=>n||n===0?String(n).replace('.',','):'';
 const tipoDe=cat=>{const c=S.L&&S.L.categorias.find(x=>x.n===cat);return c?c.t:''};
 
 // Tocar una categoría (Inicio o Consumos) abre Movimientos de ese mes filtrado
+// Flechas ‹ › para pasar de mes en Movimientos (en vez del desplegable)
+function navMes(m){
+  const ms=m.meses.slice().sort(),i=ms.indexOf(m.mes),pv=ms[i-1],nx=ms[i+1];
+  return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;max-width:420px"><button class="chip" title="Mes anterior" ${pv?`onclick="S.mes='${pv}';go('movs')"`:'disabled style="opacity:.35"'}>‹</button><div style="flex:1;text-align:center;font-weight:600">${esc(mesTxt(m.mes))}</div><button class="chip" title="Mes siguiente" ${nx?`onclick="S.mes='${nx}';go('movs')"`:'disabled style="opacity:.35"'}>›</button></div>`;
+}
 function verCat(n,mes,desde){S.cat=n;S.mes=mes||S.mes;S.tipo='Todos';S.q='';S.volver=desde||'';go('movs')}
 function quitarCat(){S.cat='';S.volver='';S.cuo=null;$('#view').innerHTML=vMovsEd();listaEd()}
 const mismaCat=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();
@@ -903,7 +908,7 @@ function resCat(){
 function vMovsEd(){
   const m=S.mov;
   const filtro=S.cat?`<div class="tools">${S.volver?`<button class="chip" onclick="go(S.volver)">‹ Volver</button>`:''}<button class="chip on cat" onclick="quitarCat()" title="Quitar filtro"><span class="cdot" style="margin:0;background:${colCat(S.cat)}"></span>${esc(S.cat)}<span class="x">✕</span></button></div><div id="rescat"></div>`:'';
-  return filtro+`<div class="tools"><select onchange="S.mes=this.value;go('movs')">${m.meses.map(k=>`<option value="${k}" ${k===m.mes?'selected':''}>${esc(mesTxt(k))}</option>`).join('')}</select>${['Todos','Gasto','Ingreso','Otros'].map(t=>`<button class="chip ${S.tipo===t?'on':''}" data-t="${t}" onclick="S.tipo='${t}';document.querySelectorAll('.tools .chip[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='${t}'));listaEd()">${t==='Todos'||t==='Otros'?t:t+'s'}</button>`).join('')}<input id="q" type="search" placeholder="Buscar descripción, cuenta o categoría" oninput="S.q=this.value;listaEd()" value="${esc(S.q)}"><span class="cnt" id="cnt"></span></div><div id="lista"></div>`;
+  return filtro+`${navMes(m)}<div class="tools">${['Todos','Gasto','Ingreso','Otros'].map(t=>`<button class="chip ${S.tipo===t?'on':''}" data-t="${t}" onclick="S.tipo='${t}';document.querySelectorAll('.tools .chip[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='${t}'));listaEd()">${t==='Todos'||t==='Otros'?t:t+'s'}</button>`).join('')}<input id="q" type="search" placeholder="Buscar descripción, cuenta o categoría" oninput="S.q=this.value;listaEd()" value="${esc(S.q)}"><span class="cnt" id="cnt"></span></div><div id="lista"></div>`;
 }
 function listaEd(){
   const q=S.q.trim().toLowerCase();
