@@ -782,7 +782,7 @@ async function go(tab,fresh,quieto){
       // App_cuotasPorMes (AppFase4.gs, el mismo que usa el iPhone)
       if(S.cvista==='fin'){const f=await post('cuotasFin',{fresh:!!fresh});if(S.tab!=='cuotas')return;S.cfin=f;v.innerHTML=vCuotasFinMac();return}
       const d=await post('cuotasPorMes',{fresh:!!fresh});if(S.tab!=='cuotas')return;
-      S.cpm=d;if(!S.cuom||!(d.meses||[]).some(m=>m.k===S.cuom))S.cuom=d.mes;v.innerHTML=vCuotasMac();
+      S.cpm=d;if(!S.cuom||!(d.meses||[]).some(m=>m.k===S.cuom))S.cuom=cuomDef(d);v.innerHTML=vCuotasMac();
     }else if(tab==='anual'||tab==='consumos'){
       $('#ttl').textContent=T[tab][0];v.innerHTML=cargando;
       const d=await run('App_resumenAnual',!!fresh);if(S.tab!==tab)return;
@@ -1217,17 +1217,29 @@ const rerender=fn=>{$('#view').innerHTML=fn()};
 
 /* Cuotas: barras por mes (por defecto el mes en curso) y las cuotas de ese mes */
 function selCuota(i){S.cuom=S.cpm.meses[i].k;rerender(vCuotasMac)}
-const segCuotas=()=>`<div class="seg" style="max-width:360px"><button class="${S.cvista!=='fin'?'on':''}" onclick="S.cvista='vig';go('cuotas')">Vigentes</button><button class="${S.cvista==='fin'?'on':''}" onclick="S.cvista='fin';go('cuotas')">Finalizadas</button></div>`;
+function movCuota(d){const ms=S.cpm.meses,i=ms.findIndex(m=>m.k===S.cuom)+d;if(i>=0&&i<ms.length)selCuota(i)}
+function selCuotaW(j){selCuota((S.cw0||0)+j)}
+// Mes por defecto: el mes en curso (o el próximo con cuotas)
+const cuomDef=d=>{const ms=d.meses||[];return (ms.find(m=>m.k>=d.mes)||ms[ms.length-1]||{}).k||''};
+const segCuotas=()=>`<div class="seg" style="max-width:360px"><button class="${S.cvista!=='fin'?'on':''}" onclick="S.cvista='vig';go('cuotas')">Por mes</button><button class="${S.cvista==='fin'?'on':''}" onclick="S.cvista='fin';go('cuotas')">Finalizadas</button></div>`;
 function vCuotasMac(){
   const d=S.cpm,ms=(d&&d.meses)||[];
   if(!ms.length)return segCuotas()+'<div class="empty"><b>Sin cuotas</b>No hay compras en cuotas en curso.</div>';
-  const i=Math.max(0,ms.findIndex(m=>m.k===S.cuom)),m=ms[i];S.cuom=m.k;
-  const tot12=ms.reduce((a,x)=>a+x.v,0),ult=m.items.filter(x=>x.nro&&x.nro===x.cuotas).length;
-  let h=segCuotas()+`<div class="kpis">${kpi(`Cuotas de ${esc(mesTxt(m.k).toLowerCase())}${m.k===d.mes?' (mes en curso)':''}`,money(m.v),`${m.items.length} ${m.items.length===1?'compra':'compras'} en cuotas`,'',1)}${kpi('Comprometido en los próximos meses',money(tot12),`${ms.length} meses con cuotas`)}${kpi('Terminan este mes',String(ult),ult===1?'compra paga su última cuota':'compras pagan su última cuota')}</div>`;
-  const izq=`<div class="card"><h2>Compromiso por mes${m.k!==d.mes?`<button class="lnk" onclick="S.cuom='${d.mes}';rerender(vCuotasMac)">Volver al mes en curso</button>`:''}</h2><p class="nota">Hacé clic en un mes para ver sus cuotas.</p>${barrasC(ms.map(x=>({v:x.v,l:mesCorto(x.k),t:mesTxt(x.k)+': '+money(x.v)})),i,'selCuota')}${ms.map((x,j)=>`<div class="kv tap" onclick="selCuota(${j})" style="${j===i?'font-weight:600':''}"><span>${esc(mesTxt(x.k))}</span>${money(x.v)}</div>`).join('')}</div>`;
-  const der=`<div class="tcard"><h2>Cuotas de ${esc(mesTxt(m.k).toLowerCase())}</h2><table class="tb" style="table-layout:fixed"><colgroup><col><col style="width:150px"><col style="width:120px"><col style="width:120px"></colgroup><thead><tr><th>Compra</th><th>Cuota</th><th class="r">Del mes</th><th class="r">Total</th></tr></thead><tbody>${m.items.map(x=>{
+  let i=ms.findIndex(m=>m.k===S.cuom);if(i<0)i=Math.max(0,ms.findIndex(m=>m.k===cuomDef(d)));
+  const m=ms[i];S.cuom=m.k;
+  const hoy=d.mes,esHoy=m.k===hoy,pas=m.k<hoy;
+  const titulo=pas?'Cuotas pagadas en':esHoy?'Cuotas de':'Cuotas a pagar en';
+  const fut=ms.filter(x=>x.k>=hoy),totFut=fut.reduce((a,x)=>a+x.v,0);
+  const anio=ms.filter(x=>x.pasado&&x.k.slice(0,4)===m.k.slice(0,4)),totAnio=anio.reduce((a,x)=>a+x.v,0);
+  const ult=m.items.filter(x=>x.nro&&x.nro===x.cuotas).length;
+  let h=segCuotas()+`<div class="kpis">${kpi(`${titulo} ${esc(mesTxt(m.k).toLowerCase())}${esHoy?' (mes en curso)':''}`,money(m.v),`${m.items.length} ${m.items.length===1?'compra':'compras'} en cuotas${pas?' · ya pagadas':''}`,'',1)}${pas?kpi(`Pagado en cuotas en ${m.k.slice(0,4)}`,money(totAnio),`${anio.length} ${anio.length===1?'mes':'meses'} ya pagados`):kpi('Comprometido en los próximos meses',money(totFut),`${fut.length} meses con cuotas`)}${kpi(pas?'Terminaron ese mes':'Terminan este mes',String(ult),pas?(ult===1?'compra pagó su última cuota':'compras pagaron su última cuota'):(ult===1?'compra paga su última cuota':'compras pagan su última cuota'))}</div>`;
+  // Barras: ventana de hasta 12 meses que incluye el elegido
+  const n=12,w0=Math.max(0,Math.min(i-(pas?6:2),ms.length-n)),win=ms.slice(w0,w0+n);S.cw0=w0;
+  const nav=`<div style="display:flex;align-items:center;gap:8px;margin:4px 0 10px"><button class="chip" title="Mes anterior" ${i>0?'onclick="movCuota(-1)"':'disabled style="opacity:.35"'}>‹</button><div style="flex:1;text-align:center;font-weight:600">${esc(mesTxt(m.k))}</div><button class="chip" title="Mes siguiente" ${i<ms.length-1?'onclick="movCuota(1)"':'disabled style="opacity:.35"'}>›</button></div>`;
+  const izq=`<div class="card"><h2>Cuotas por mes${esHoy?'':`<button class="lnk" onclick="S.cuom='${cuomDef(d)}';rerender(vCuotasMac)">Volver al mes en curso</button>`}</h2><p class="nota">Hacé clic en un mes o usá ‹ › para ir a meses anteriores (también con las flechas ← → del teclado).</p>${nav}${barrasC(win.map(x=>({v:x.v,l:mesCorto(x.k),t:mesTxt(x.k)+': '+money(x.v)})),i-w0,'selCuotaW')}${win.map((x,j)=>`<div class="kv tap" onclick="selCuotaW(${j})" style="${j===i-w0?'font-weight:600':''}"><span>${esc(mesTxt(x.k))}${x.k===hoy?' <span class="sub">(en curso)</span>':x.pasado?' <span class="sub">pagado</span>':''}</span>${money(x.v)}</div>`).join('')}</div>`;
+  const der=`<div class="tcard"><h2>${titulo} ${esc(mesTxt(m.k).toLowerCase())}</h2><table class="tb" style="table-layout:fixed"><colgroup><col><col style="width:150px"><col style="width:120px"><col style="width:120px"></colgroup><thead><tr><th>Compra</th><th>Cuota</th><th class="r">Del mes</th><th class="r">Total</th></tr></thead><tbody>${m.items.map(x=>{
     const pct=x.cuotas&&x.nro?Math.round(x.nro/x.cuotas*100):0;
-    return `<tr><td><div style="overflow-wrap:anywhere">${esc(x.n)}${x.nro&&x.nro===x.cuotas?'<span class="tag blue">Última</span>':''}</div><div class="sub"><span class="cdot" style="background:${colCat(x.cat)}"></span>${esc(x.cat)}</div></td><td>${x.nro?`${x.nro} de ${x.cuotas}`:x.cuotas?`${x.cuotas} cuotas`:'—'}<div class="prog" style="margin-top:6px"><i style="width:${pct}%"></i></div></td><td class="r">${money(x.v)}</td><td class="r sub">${money(x.total)}</td></tr>`}).join('')}</tbody></table></div>`;
+    return `<tr><td><div style="overflow-wrap:anywhere">${esc(x.n)}${x.nro&&x.nro===x.cuotas?`<span class="tag blue">${pas?'Terminó':'Última'}</span>`:''}</div><div class="sub"><span class="cdot" style="background:${colCat(x.cat)}"></span>${esc(x.cat)}</div></td><td>${x.nro?`${x.nro} de ${x.cuotas}`:x.cuotas?`${x.cuotas} cuotas`:'—'}<div class="prog" style="margin-top:6px"><i style="width:${pct}%"></i></div></td><td class="r">${money(x.v)}</td><td class="r sub">${money(x.total)}</td></tr>`}).join('')}</tbody></table></div>`;
   return h+dash(izq,der,'minmax(0,1fr) minmax(0,1.5fr)');
 }
 
@@ -1458,6 +1470,7 @@ document.addEventListener('keydown',e=>{
   const enForm=/INPUT|SELECT|TEXTAREA/.test(document.activeElement&&document.activeElement.tagName);
   if(e.key==='Escape'&&$('#modal').classList.contains('on')){cerrar();return}
   if((e.metaKey||e.ctrlKey)&&e.key==='r'){e.preventDefault();go(S.tab,true);return}
+  if(!enForm&&!$('#modal').classList.contains('on')&&S.tab==='cuotas'&&S.cvista!=='fin'&&S.cpm&&(e.key==='ArrowLeft'||e.key==='ArrowRight')&&!e.metaKey&&!e.ctrlKey){e.preventDefault();movCuota(e.key==='ArrowLeft'?-1:1);return}
   if(!enForm&&!$('#modal').classList.contains('on')&&(S.tab==='movs'||S.tab==='venc')&&(e.key==='n'||e.key==='N')&&!e.metaKey&&!e.ctrlKey){e.preventDefault();S.tab==='movs'?formMov():formVencNuevo()}
 });
 
