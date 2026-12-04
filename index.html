@@ -523,7 +523,7 @@ function iniBarra(d){
   const seg=top.map((c,i)=>`<b style="flex:${c.v};background:${COL[i]}"></b>`).join('')+(resto>0?`<b style="flex:${resto};background:#56636c"></b>`:'');
   return `<div class="card"><h2>En qué se fue<button class="lnk" onclick="go('consumos')">Ver todo ›</button></h2><div class="ibar">${seg}</div>${top.map((c,i)=>`<div class="kv tap" data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${d.mes}','inicio')"><span><i class="idot" style="background:${COL[i]}"></i>${esc(c.n)}</span>${money(c.v)}</div>`).join('')}</div>`;
 }
-// Lo que viene: vencimientos pendientes (vencidos y de hoy primero) + próximos cierres de tarjetas. Máximo 4.
+// Vencimientos (antes "Lo que viene"): vencimientos pendientes (vencidos y de hoy primero) + próximos cierres de tarjetas. Máximo 4.
 function iniViene(d,tj){
   const hoy=(tj&&tj.hoy)||hoyYmd(),dias=f=>{const a=f.split('-'),b=hoy.split('-');return Math.round((new Date(a[0],a[1]-1,a[2])-new Date(b[0],b[1]-1,b[2]))/864e5)};
   const L=(d.venc||[]).map(x=>{const n=dias(x.f);return {f:x.f,n,t:x.item,s:n<0?(n===-1?'Venció ayer':'Venció hace '+(-n)+' días'):n===0?'Vence hoy':n===1?'Vence mañana':'Vence el '+corto(x.f),m:monto(x.ars,x.usd),late:n<=0,go:'venc'}});
@@ -532,7 +532,7 @@ function iniViene(d,tj){
     L.push({f,n,t:t.n,s:n===0?'Cierra hoy':n===1?'Cierra mañana':'Cierra el '+corto(f),m:f===t.cierre?monto(t.ars,t.usd):'',late:false,go:'tarj'})});
   L.sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:0);
   const it=L.slice(0,4);
-  return `<h2>Lo que viene</h2>${it.length?it.map(x=>`<div class="row tap" onclick="go('${x.go}')"><div class="g"><div>${esc(x.t)}</div><div class="sub${x.late?' neg':''}">${esc(x.s)}</div></div><div class="r">${x.m}</div></div>`).join(''):'<p class="sub">Nada pendiente por ahora.</p>'}`;
+  return `<h2>Vencimientos</h2>${it.length?it.map(x=>`<div class="row tap" onclick="go('${x.go}')"><div class="g"><div>${esc(x.t)}</div><div class="sub${x.late?' neg':''}">${esc(x.s)}</div></div><div class="r">${x.m}</div></div>`).join(''):'<p class="sub">Nada pendiente por ahora.</p>'}`;
 }
 // Resto del Dashboard (carteras, saldo líquido, estimado del mes próximo), plegado
 function iniMas(d){
