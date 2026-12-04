@@ -830,29 +830,46 @@ function vInicioMac(d){
 /* ---------- Inicio minimalista (opción A) ---------- */
 /* Gastos por categoría en Inicio: todas las categorías (7 + Otros) con barra; la rayita es el promedio
    del año (meses anteriores "completos" de Resumen Anual, S.anIni) y ▲/▼ dice si este mes va arriba o abajo. */
-function promIni(mes){
-  const an=S.anIni;if(!an||!an.meses)return null;
+function promIni(mes,an){
+  an=an||S.anIni;if(!an||!an.meses)return null;
   const ms=an.meses.filter(m=>m.k<mes&&m.k>=String(+mes.slice(0,4)-1)+mes.slice(4)&&(m.cats||[]).length);if(!ms.length)return null;
   const nc=m=>m.cats.filter(c=>c.v>0&&!/^pago tarjeta$/i.test(c.n)).length,mx=Math.max(...ms.map(nc));
   const ok=ms.filter(m=>nc(m)>=mx*0.6);if(!ok.length)return null;
   const p={};ok.forEach(m=>m.cats.forEach(c=>{if(!/^pago tarjeta$/i.test(c.n))p[c.n.trim().toLowerCase()]=(p[c.n.trim().toLowerCase()]||0)+c.v}));
   Object.keys(p).forEach(k=>p[k]/=ok.length);return p;
 }
-function iniBarra(d){
-  const tot=d.cats.reduce((a,c)=>a+c.v,0);if(!(tot>0))return '';
-  const top=d.cats.slice(0,7),resto=tot-top.reduce((a,c)=>a+c.v,0),P=promIni(d.mes);
-  const L=top.map(c=>({n:c.n,v:c.v,p:P?P[c.n.trim().toLowerCase()]||0:0}));if(resto>0)L.push({n:'Otros',v:resto,p:0,o:1});
-  S.iniL=L;S.iniD=d;if(!L.find(c=>c.n===S.icat))S.icat=L[0].n;
-  const max=Math.max(...L.map(c=>Math.max(c.v,c.p)),1),sel=L.find(c=>c.n===S.icat),col=c=>c.o?'#8a969e':colCat(c.n);
-  // Barras verticales grises; la elegida toma el color de su categoría. La rayita es el promedio mensual.
+/* Gráfico de barras verticales (Inicio, Gastos por Categoría y Mercadería): barras grises, la elegida toma su color,
+   la rayita es el promedio mensual y abajo se ve el monto, el % del total y ▲/▼ contra el promedio.
+   o = {id, tit, L:[{n,v,p,o}], sel, max (barras visibles; el resto va junto en "Otros"), btn:c=>html, onSel:n=>{}} */
+const VB={};
+function vbar(o){
+  VB[o.id]=o;const todo=o.L.filter(c=>c.v>0),tot=todo.reduce((a,c)=>a+c.v,0);if(!todo.length||!(tot>0))return '';
+  const tope=o.max||99,L=todo.length>tope?todo.slice(0,tope-1):todo.slice(),resto=tot-L.reduce((a,c)=>a+c.v,0);
+  if(resto>0.5)L.push({n:todo.some(c=>/^otros$/i.test(c.n))?'Resto':'Otros',v:resto,p:0,o:1});
+  o.vis=L;const sel=L.find(c=>c.n===o.sel)||L[0];o.sel=sel.n;
+  const conP=L.some(c=>c.p),max=Math.max(...L.map(c=>Math.max(c.v,c.p||0)),1),col=c=>c.o?'#8a969e':colCat(c.n);
   const barras=`<div style="display:flex;align-items:flex-end;gap:6px;height:140px;margin:6px 0 4px">${L.map((c,i)=>{const on=c===sel;
-    return `<div onclick="iniSel(${i})" style="flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer;position:relative"><i style="display:block;height:${Math.max(Math.round(c.v/max*100),2)}%;border-radius:6px 6px 3px 3px;background:${on?col(c):'#3a4650'};transition:background .2s"></i>${c.p?`<b style="position:absolute;left:-2px;right:-2px;height:2px;border-radius:1px;bottom:calc(${Math.round(c.p/max*100)}% - 1px);background:${on?'#e9eef1':'#6b7a84'}"></b>`:''}</div>`}).join('')}</div>
+    return `<div onclick="vbarSel('${o.id}',${i})" title="${esc(c.n)}: ${money(c.v)}" style="flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer;position:relative"><i style="display:block;height:${Math.max(Math.round(c.v/max*100),2)}%;border-radius:6px 6px 3px 3px;background:${on?col(c):'#3a4650'};transition:background .2s"></i>${c.p?`<b style="position:absolute;left:-2px;right:-2px;height:2px;border-radius:1px;bottom:calc(${Math.round(c.p/max*100)}% - 1px);background:${on?'#e9eef1':'#6b7a84'}"></b>`:''}</div>`}).join('')}</div>
     <div style="display:flex;gap:6px">${L.map(c=>`<small style="flex:1;min-width:0;text-align:center;font-size:10px;color:${c===sel?'var(--tx)':'var(--mu)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.n)}</small>`).join('')}</div>`;
   const dif=sel.p?Math.round((sel.v-sel.p)/sel.p*100):null;
-  const det=`<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px;display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0"><div style="font-size:15px"><i class="idot" style="background:${col(sel)}"></i>${esc(sel.n)} <span class="sub" style="display:inline">· ${Math.round(sel.v/tot*100)}% del total</span></div><div class="sub" style="margin-top:3px">${dif==null?(sel.o?'Las demás categorías juntas':'Sin promedio todavía'):dif===0?'Igual que tu promedio mensual':`<span class="${dif>0?'neg':'pos'}">${dif>0?'▲':'▼'} ${Math.abs(dif)}% ${dif>0?'más':'menos'}</span> que tu promedio (${money(sel.p)})`}</div></div><div style="text-align:right;font-size:18px;font-weight:700;white-space:nowrap">${money(sel.v)}</div></div>${sel.o?'':`<button class="chip" style="width:100%;margin-top:10px;background:#2d373e" data-cat="${esc(sel.n)}" onclick="verCat(this.dataset.cat,'${d.mes}','inicio')">Ver movimientos ›</button>`}`;
-  return `<div class="card" id="igastos"><h2>Gastos por categoría<button class="lnk" onclick="go('consumos')">Ver todo ›</button></h2>${P?'<p class="nota">Hacé clic en una barra. La rayita es tu promedio mensual.</p>':'<p class="nota">Hacé clic en una barra para ver la categoría.</p>'}${barras}${det}</div>`;
+  const det=`<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px;display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0"><div style="font-size:15px"><i class="idot" style="background:${col(sel)}"></i>${esc(sel.n)} <span class="sub" style="display:inline">· ${Math.round(sel.v/tot*100)}% del total</span></div><div class="sub" style="margin-top:3px">${dif==null?(sel.o?'Las demás juntas':'Sin promedio todavía'):dif===0?'Igual que tu promedio mensual':`<span class="${dif>0?'neg':'pos'}">${dif>0?'▲':'▼'} ${Math.abs(dif)}% ${dif>0?'más':'menos'}</span> que tu promedio (${money(sel.p)})`}</div></div><div style="text-align:right;font-size:18px;font-weight:700;white-space:nowrap">${money(sel.v)}</div></div>${sel.o||!o.btn?'':o.btn(sel)}`;
+  return `<div class="card" id="${o.id}"><h2>${o.tit}</h2><p class="nota">${conP?'Hacé clic en una barra. La rayita es tu promedio mensual.':'Hacé clic en una barra para ver el detalle.'}</p>${barras}${det}</div>`;
 }
-function iniSel(i){const c=S.iniL&&S.iniL[i];if(!c)return;S.icat=c.n;const b=$('#igastos');if(b)b.outerHTML=iniBarra(S.iniD)}
+function vbarSel(id,i){const o=VB[id],c=o&&o.vis&&o.vis[i];if(!c)return;o.sel=c.n;if(o.onSel)o.onSel(c.n);const b=$('#'+id);if(b)b.outerHTML=vbar(o)}
+const vbarBtn=(txt,attr)=>`<button class="chip" style="width:100%;margin-top:10px;background:#2d373e" ${attr}>${txt} ›</button>`;
+// Promedio mensual por subcategoría de Mercadería (meses con compras de los 12 anteriores al elegido)
+function promSup(meses,mes,tot,subs){
+  const ms=meses.filter(m=>m.k<mes&&m.k>=String(+mes.slice(0,4)-1)+mes.slice(4)&&tot(m)>0);if(!ms.length)return null;
+  const p={};ms.forEach(m=>subs(m).forEach(s=>{const k=String(s.n).trim().toLowerCase();p[k]=(p[k]||0)+s.v}));
+  Object.keys(p).forEach(k=>p[k]/=ms.length);return p;
+}
+function iniBarra(d){
+  S.iniD=d;const P=promIni(d.mes);
+  return vbar({id:'igastos',tit:`Gastos por categoría<button class="lnk" onclick="go('consumos')">Ver todo ›</button>`,max:8,sel:S.icat,onSel:n=>S.icat=n,
+    L:d.cats.map(c=>({n:c.n,v:c.v,p:P?P[c.n.trim().toLowerCase()]||0:0})),
+    btn:c=>vbarBtn('Ver movimientos',`data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${d.mes}','inicio')"`)});
+}
+function iniSel(i){vbarSel('igastos',i)}
 function iniPromedios(d){
   run('App_resumenAnual').then(an=>{S.anIni=an;const b=$('#igastos');if(b&&S.tab==='inicio')b.outerHTML=iniBarra(d)}).catch(()=>{});
 }
@@ -1231,6 +1248,9 @@ function vSuperMac(){
   let h=segSuper()+`<div class="kpis" style="grid-template-columns:1.3fr 1fr"><div class="card big"><small>Mercadería en ${mes}${S.sm===d.actual?' (mes en curso)':''}</small><b>${money(m.total)}</b></div><div class="card"><small>En ${anio}</small><b>${money(anual)}</b></div></div>`;
   const ms=d.meses.slice(-12),max=Math.max(...ms.map(x=>x.total),1);
   let izq=`<div class="card"><h2>Por mes${S.sm!==d.actual?`<button class="lnk" onclick="verMesSup('${d.actual}')">Volver al mes en curso</button>`:''}</h2><p class="nota">Hacé clic en un mes para ver sus subcategorías.</p><div class="bars">${ms.map(x=>`<div class="tap ${x.k===S.sm?'on':''}" onclick="verMesSup('${x.k}')" title="${esc(mesTxt(x.k))}: ${money(x.total)}"><i style="height:${Math.round(x.total/max*100)}%"></i><small>${esc(mesCorto(x.k))}</small></div>`).join('')}</div></div>`;
+  if(m.subs.length){const P=promSup(d.meses,S.sm,x=>x.total,x=>x.subs);
+    izq+=vbar({id:'sbar',tit:'Por subcategoría',max:12,sel:S.ssel,onSel:x=>S.ssel=x,L:m.subs.slice().sort((a,b)=>b.v-a.v).map(x=>({n:x.n,v:x.v,p:P?P[x.n.trim().toLowerCase()]||0:0})),
+      btn:c=>vbarBtn('Ver productos',`data-sub="${esc(c.n)}" onclick="S.ssub='';verSub(this.dataset.sub)"`)});}
   if(m.subs.length){const mx=Math.max(...m.subs.map(x=>x.v),1);
     izq+=`<div class="card"><h2>Subcategorías de ${mes}</h2><p class="nota">Hacé clic en una subcategoría para ver sus productos.</p>${m.subs.map(x=>`<div class="row tap${eq(x.n,S.ssub)?' sel':''}" style="display:block" data-sub="${esc(x.n)}" onclick="verSub(this.dataset.sub)"><div style="display:flex;gap:12px"><div class="g"><div>${esc(x.n)}${x.resumen?'':'<span class="tag" title="Tiene productos pero la planilla no la suma en el resumen">fuera del resumen</span>'}</div><div class="sub">${(x.v/m.total*100).toFixed(1).replace('.',',')}%</div></div><div class="r">${money(x.v)}</div></div><div class="prog"><i style="width:${Math.round(x.v/mx*100)}%;background:${colCat(x.n)}"></i></div></div>`).join('')}</div>`;}
   else izq+='<div class="empty"><b>Sin compras este mes</b>Todavía no hay compras de mercadería cargadas.</div>';
@@ -1476,7 +1496,9 @@ function vConsumosMac(){
   const totAnt=prev?totDe(prev):null,difT=totAnt?Math.round((tot-totAnt)/totAnt*100):null;
   const mes=esc(mesTxt(m.k).toLowerCase());
   let h=segGastos()+`<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;max-width:360px"><button class="chip" title="Mes anterior" ${i>0?`onclick="selCons(${i-1})"`:'disabled style="opacity:.35"'}>‹</button><div style="flex:1;text-align:center;font-weight:600">${esc(mesTxt(m.k))}</div><button class="chip" title="Mes siguiente" ${i<ms.length-1?`onclick="selCons(${i+1})"`:'disabled style="opacity:.35"'}>›</button></div><div class="kpis">${kpi('Gasto de '+mes,money(tot),'Incluye las cuotas con tarjeta del mes','',1)}${kpi('Vs. mes anterior',difT==null?'—':(difT>0?'+':'')+difT+'%',totAnt?money(totAnt)+' en '+esc(mesTxt(prev.k).toLowerCase()):'',difT==null?'':difT>0?'neg':'pos')}${kpi('Pago de tarjetas',pt?money(pt.v):'—','Sale de la cuenta')}</div>`;
-  const izq=`<div class="card"><h2>Por categoría</h2><p class="nota">Hacé clic en una categoría para ver sus movimientos.</p>${cats.map(c=>{const a=ant(c.n),dif=a?Math.round((c.v-a)/a*100):null;
+  const P=promIni(m.k,S.an);
+  const izq=vbar({id:'gbar',tit:'Por categoría',max:14,sel:S.gsel,onSel:x=>S.gsel=x,L:cats.slice().sort((a,b)=>b.v-a.v).map(c=>({n:c.n,v:c.v,p:P?P[c.n.trim().toLowerCase()]||0:0})),
+    btn:c=>vbarBtn('Ver movimientos',`data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${m.k}','consumos')"`)})+`<div class="card"><h2>Todas las categorías</h2><p class="nota">Hacé clic en una categoría para ver sus movimientos.</p>${cats.map(c=>{const a=ant(c.n),dif=a?Math.round((c.v-a)/a*100):null;
     return `<div class="row tap" style="display:block" data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${m.k}','consumos')"><div style="display:flex;gap:12px"><div class="g"><div>${esc(c.n)}</div><div class="sub">${(c.v/tot*100).toFixed(1).replace('.',',')}% del total${dif!=null&&prev?` · <span class="${dif>0?'neg':'pos'}">${dif===0?'igual que':Math.abs(dif)+'% '+(dif>0?'más':'menos')+' que'} ${esc(mesCorto(prev.k))}</span>`:''}</div></div><div class="r">${money(c.v)}${c.usd?`<div class="sub">${money(c.usd,'USD')}</div>`:''}</div></div><div class="prog"><i style="width:${Math.round(c.v/max*100)}%;background:${colCat(c.n)}"></i></div></div>`}).join('')}</div>`;
   const der=`<div class="card"><h2>Gasto por mes</h2><p class="nota">Hacé clic en un mes para ver sus categorías.</p>${barrasC(ms.map(x=>({v:totDe(x),l:mesCorto(x.k),t:mesTxt(x.k)+': '+money(totDe(x))})),i,'selCons')}${ms.map((x,j)=>`<div class="kv tap" onclick="selCons(${j})" style="${j===i?'font-weight:600':''}"><span>${esc(mesTxt(x.k))}</span>${money(totDe(x))}</div>`).reverse().join('')}</div>`;
   return h+dash(izq,der,'minmax(0,1.4fr) minmax(0,1fr)');
