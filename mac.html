@@ -784,7 +784,8 @@ async function go(tab,fresh,quieto){
       if(S.cvista==='fin'){const f=await post('cuotasFin',{fresh:!!fresh});if(S.tab!=='cuotas')return;S.cfin=f;v.innerHTML=vCuotasFinMac();return}
       let d=await post('cuotasPorMes',{fresh:!!fresh});if(S.tab!=='cuotas')return;
       // Datos guardados de antes (sin meses pagados): pedirlos de nuevo una vez
-      if(!fresh&&(d.meses||[]).length&&!d.meses.some(m=>'pasado' in m)){d=await post('cuotasPorMes',{fresh:true});if(S.tab!=='cuotas')return}
+      // o sin fecha de compra (f): una vez por sesión
+      if(!fresh&&(d.meses||[]).length&&(!d.meses.some(m=>'pasado' in m)||(!S.cpmF&&(S.cpmF=1)&&!d.meses.some(m=>m.items.some(x=>'f' in x))))){d=await post('cuotasPorMes',{fresh:true});if(S.tab!=='cuotas')return}
       S.cpm=d;if(!S.cuom||!(d.meses||[]).some(m=>m.k===S.cuom))S.cuom=cuomDef(d);v.innerHTML=vCuotasMac();
     }else if(tab==='anual'||tab==='consumos'){
       $('#ttl').textContent=T[tab][0];v.innerHTML=cargando;
@@ -920,10 +921,10 @@ function resCat(){
   const ant=cuo.filter(c=>c.desde&&c.desde<S.mes),tAnt=ant.reduce((a,c)=>a+c.v,0);
   h+=`<div class="card"><div class="kv"><span>Movimientos del mes (${movs.length})</span>${money(ars)}</div>${cuo.length-ant.length?`<div class="kv"><span>Cuotas de compras de este mes (${cuo.length-ant.length})</span>${money(tc-tAnt)}</div>`:''}${ant.length?`<div class="kv"><span style="color:#b99cff">Cuotas de compras anteriores (${ant.length})</span>${money(tAnt)}</div>`:''}<p class="sub" style="margin-top:8px">Las compras en cuotas suman solo la cuota del mes, como en Consumos por categoría.</p></div></div>`;
   if(cuo.length){
-    const ord=cuo.slice().sort((a,b)=>((b.desde&&b.desde<S.mes)-(a.desde&&a.desde<S.mes))||b.v-a.v);
+    const ord=ordCuo(cuo);
     h+=`<div class="tcard"><div style="padding:12px 12px 0"><b>Cuotas que caen este mes (${cuo.length})</b>${ant.length?'<span class="sub" style="margin-left:8px">En violeta, compras de meses anteriores.</span>':''}</div><table class="tb"><thead><tr><th>Compra</th><th>Cuota</th><th>Compró</th><th class="r">Quedan</th><th class="r">Total</th><th class="r">Cuota del mes</th></tr></thead><tbody>${ord.map(c=>{
       const an=c.desde&&c.desde<S.mes;
-      return `<tr><td><span class="dot" style="display:inline-block;margin-right:8px;background:${an?'#b99cff':'var(--blue)'}"></span>${esc(c.n)}</td><td>${c.nro?`<span class="tag ${an?'vio':'blue'}" style="margin-left:0">${c.nro}/${c.cuotas||'?'}</span>`:(c.cuotas||'—')}</td><td>${c.desde?(an?esc(mesTxt(c.desde)):'Este mes'):'—'}</td><td class="r">${c.nro&&c.cuotas?(c.nro===c.cuotas?'Última':c.cuotas-c.nro):'—'}</td><td class="r">${money(c.total)}</td><td class="r">${money(c.v)}</td></tr>`}).join('')}</tbody></table></div>`;
+      return `<tr><td><span class="dot" style="display:inline-block;margin-right:8px;background:${an?'#b99cff':'var(--blue)'}"></span>${esc(c.n)}</td><td>${c.nro?`<span class="tag ${an?'vio':'blue'}" style="margin-left:0">${c.nro}/${c.cuotas||'?'}</span>`:(c.cuotas||'—')}</td><td>${c.f?esc(cap(compro(c)).replace('Compra ','')):c.desde?(an?esc(mesTxt(c.desde)):'Este mes'):'—'}</td><td class="r">${c.nro&&c.cuotas?(c.nro===c.cuotas?'Última':c.cuotas-c.nro):'—'}</td><td class="r">${money(c.total)}</td><td class="r">${money(c.v)}</td></tr>`}).join('')}</tbody></table></div>`;
   }
   el.innerHTML=h;
 }
@@ -1314,6 +1315,11 @@ function movCuota(d){const ms=S.cpm.meses,i=ms.findIndex(m=>m.k===S.cuom)+d;if(i
 function selCuotaW(j){selCuota((S.cw0||0)+j)}
 // Mes por defecto: el mes en curso (o el próximo con cuotas)
 const cuomDef=d=>{const ms=d.meses||[];return (ms.find(m=>m.k>=d.mes)||ms[ms.length-1]||{}).k||''};
+// Compras en cuotas: la más reciente arriba. Fecha de compra de Movimientos (f); si no está, el mes de la primera cuota.
+const cuoMas=(k,n)=>{const p=k.split('-'),d=new Date(+p[0],+p[1]-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const cuoFec=(x,k)=>x.f||x.desde||(k&&x.nro?cuoMas(k,1-x.nro):'');
+const ordCuo=(L,k)=>L.slice().sort((a,b)=>{const x=cuoFec(a,k),y=cuoFec(b,k);return x<y?1:x>y?-1:b.v-a.v});
+const compro=(x,k)=>{const f=cuoFec(x,k);if(!f)return '';if(f.length>7)return 'compra '+corto(f).replace('.','')+(f.slice(0,4)!==String(new Date().getFullYear())?' '+f.slice(0,4):'');return '1.ª cuota '+mesCorto(f)+' '+f.slice(2,4)};
 const segCuotas=()=>`<div class="seg" style="max-width:360px"><button class="${S.cvista!=='fin'?'on':''}" onclick="S.cvista='vig';go('cuotas')">Por mes</button><button class="${S.cvista==='fin'?'on':''}" onclick="S.cvista='fin';go('cuotas')">Finalizadas</button></div>`;
 function vCuotasMac(){
   const d=S.cpm,ms=(d&&d.meses)||[];
@@ -1330,9 +1336,9 @@ function vCuotasMac(){
   const n=12,w0=Math.max(0,Math.min(i-(pas?6:2),ms.length-n)),win=ms.slice(w0,w0+n);S.cw0=w0;
   const nav=`<div style="display:flex;align-items:center;gap:8px;margin:4px 0 10px"><button class="chip" title="Mes anterior" ${i>0?'onclick="movCuota(-1)"':'disabled style="opacity:.35"'}>‹</button><div style="flex:1;text-align:center;font-weight:600">${esc(mesTxt(m.k))}</div><button class="chip" title="Mes siguiente" ${i<ms.length-1?'onclick="movCuota(1)"':'disabled style="opacity:.35"'}>›</button></div>`;
   const izq=`<div class="card"><h2>Cuotas por mes${esHoy?'':`<button class="lnk" onclick="S.cuom='${cuomDef(d)}';rerender(vCuotasMac)">Volver al mes en curso</button>`}</h2><p class="nota">Hacé clic en un mes o usá ‹ › para ir a meses anteriores (también con las flechas ← → del teclado).</p>${nav}${barrasC(win.map(x=>({v:x.v,l:mesCorto(x.k),t:mesTxt(x.k)+': '+money(x.v)})),i-w0,'selCuotaW')}${win.map((x,j)=>`<div class="kv tap" onclick="selCuotaW(${j})" style="${j===i-w0?'font-weight:600':''}"><span>${esc(mesTxt(x.k))}${x.k===hoy?' <span class="sub">(en curso)</span>':x.pasado?' <span class="sub">pagado</span>':''}</span>${money(x.v)}</div>`).join('')}</div>`;
-  const der=`<div class="tcard"><h2>${titulo} ${esc(mesTxt(m.k).toLowerCase())}</h2><table class="tb" style="table-layout:fixed"><colgroup><col><col style="width:150px"><col style="width:120px"><col style="width:120px"></colgroup><thead><tr><th>Compra</th><th>Cuota</th><th class="r">Del mes</th><th class="r">Total</th></tr></thead><tbody>${m.items.map(x=>{
+  const der=`<div class="tcard"><h2>${titulo} ${esc(mesTxt(m.k).toLowerCase())}</h2><table class="tb" style="table-layout:fixed"><colgroup><col><col style="width:150px"><col style="width:120px"><col style="width:120px"></colgroup><thead><tr><th>Compra <span class="sub" style="font-weight:400">(la más reciente arriba)</span></th><th>Cuota</th><th class="r">Del mes</th><th class="r">Total</th></tr></thead><tbody>${ordCuo(m.items,m.k).map(x=>{
     const pct=x.cuotas&&x.nro?Math.round(x.nro/x.cuotas*100):0;
-    return `<tr><td><div style="overflow-wrap:anywhere">${esc(x.n)}${x.nro&&x.nro===x.cuotas?`<span class="tag blue">${pas?'Terminó':'Última'}</span>`:''}</div><div class="sub"><span class="cdot" style="background:${colCat(x.cat)}"></span>${esc(x.cat)}</div></td><td>${x.nro?`${x.nro} de ${x.cuotas}`:x.cuotas?`${x.cuotas} cuotas`:'—'}<div class="prog" style="margin-top:6px"><i style="width:${pct}%"></i></div></td><td class="r">${money(x.v)}</td><td class="r sub">${money(x.total)}</td></tr>`}).join('')}</tbody></table></div>`;
+    return `<tr><td><div style="overflow-wrap:anywhere">${esc(x.n)}${x.nro&&x.nro===x.cuotas?`<span class="tag blue">${pas?'Terminó':'Última'}</span>`:''}</div><div class="sub"><span class="cdot" style="background:${colCat(x.cat)}"></span>${esc(x.cat)}${compro(x,m.k)?' · '+esc(compro(x,m.k)):''}</div></td><td>${x.nro?`${x.nro} de ${x.cuotas}`:x.cuotas?`${x.cuotas} cuotas`:'—'}<div class="prog" style="margin-top:6px"><i style="width:${pct}%"></i></div></td><td class="r">${money(x.v)}</td><td class="r sub">${money(x.total)}</td></tr>`}).join('')}</tbody></table></div>`;
   return h+dash(izq,der,'minmax(0,1fr) minmax(0,1.5fr)');
 }
 
