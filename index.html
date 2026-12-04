@@ -1310,7 +1310,7 @@ function opts(list,sel,vacio){let o=vacio?`<option value="">${vacio}</option>`:'
 function optsCat(sel){
   const g={};S.L.categorias.forEach(c=>{(g[c.t||'Otras']=g[c.t||'Otras']||[]).push(c.n)});
   let o='<option value="">Elegí…</option>';if(sel&&!S.L.categorias.some(c=>c.n===sel))o+=`<option selected>${esc(sel)}</option>`;
-  return o+Object.keys(g).map(t=>`<optgroup label="${esc(t)}">${g[t].map(n=>`<option ${n===sel?'selected':''}>${esc(n)}</option>`).join('')}</optgroup>`).join('');
+  return o+Object.keys(g).map(t=>`<optgroup label="${esc(t)}">${g[t].slice().sort((a,b)=>a.localeCompare(b,'es',{sensitivity:'base'})).map(n=>`<option ${n===sel?'selected':''}>${esc(n)}</option>`).join('')}</optgroup>`).join('');
 }
 async function listas(){if(!S.L)S.L=await post('edListas');return S.L}
 const errF=t=>{const e=$('#fErr');if(e)e.textContent=t};
