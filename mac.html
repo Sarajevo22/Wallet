@@ -790,10 +790,14 @@ async function go(tab,fresh,quieto){
       $('#ttl').textContent=T[tab][0];v.innerHTML=cargando;
       const d=await run('App_resumenAnual',!!fresh);if(S.tab!==tab)return;
       S.an=d;v.innerHTML=tab==='anual'?vAnualMac():vConsumosMac();
+    }else if(tab==='ipc'){
+      $('#ttl').textContent='Inflación';v.innerHTML=cargando;
+      const [d,sa]=await Promise.all([run('App_ipc',!!fresh),run('App_salario',!!fresh).catch(()=>null)]);if(S.tab!=='ipc')return;
+      S.ipcD=d;S.salD=sa;v.innerHTML=vIpcMac(d);
     }else if(tab==='salario'){
       $('#ttl').textContent='Salario';v.innerHTML=cargando;
-      const d=await run('App_salario',!!fresh);if(S.tab!=='salario')return;
-      S.sal=d;S.sali=-1;v.innerHTML=vSalarioMac();
+      const [d,ip]=await Promise.all([run('App_salario',!!fresh),run('App_ipc',!!fresh).catch(()=>null)]);if(S.tab!=='salario')return;
+      S.sal=d;S.salD=d;S.ipcD=ip;S.sali=-1;v.innerHTML=vSalarioMac();
     }else{
       const P=T[tab];if(!P)return;
       $('#ttl').textContent=P[0];v.innerHTML=cargando;
@@ -1479,11 +1483,12 @@ function vConsumosMac(){
 
 /* Inflación */
 function vIpcMac(d){
+  S.ipcD=d;
   let h=seg2(['activos','Activos'],['ipc','Inflación'],'ipc');
   if(d.kpis.length)h+=`<div class="kpis" style="grid-template-columns:repeat(${Math.min(d.kpis.length,4)},1fr)">${d.kpis.map(k=>kpi(esc(cap(k.k.toLowerCase())),esc(k.v),esc(k.nota),/real|cartera/i.test(k.k)?pctCls(k.v):'')).join('')}</div>`;
   let izq='',der='';
   if(d.meses.length){
-    izq+=`<div class="card"><h2>IPC mensual ${esc(d.meses[0].k.slice(0,4))}</h2>${barras(d.meses.filter(m=>m.ipc).map(m=>({v:pctNum(m.ipc),l:mesCorto(m.k)})),-1)}</div>`;
+    const x=ipcDetalle(d);if(x.bar)izq+=`<div class="card">${x.bar}${x.det}</div>`;
     izq+=`<div class="tcard"><table class="tb"><thead><tr><th>Mes</th><th class="r">IPC</th><th class="r">Acumulado</th><th class="r">Cartera</th><th class="r">Real acum.</th></tr></thead><tbody>${d.meses.slice().reverse().map(m=>`<tr><td>${mesK(m.k)}${/curso/i.test(m.est)?'<span class="tag blue">En curso</span>':''}</td><td class="r">${esc(m.ipc||'—')}</td><td class="r">${esc(m.acum||'—')}</td><td class="r ${pctCls(m.cart)}">${esc(m.cart||'—')}</td><td class="r ${pctCls(m.realAcum)}">${esc(m.realAcum||'—')}</td></tr>`).join('')}</tbody></table></div>`;
   }
   if(d.activos.length)der+=`<div class="tcard"><h2>Activos vs. inflación</h2><table class="tb"><thead><tr><th>Activo</th><th class="r">Nominal</th><th class="r">IPC</th><th class="r">Real</th></tr></thead><tbody>${d.activos.map(a=>`<tr><td><div>${esc(a.n)}${a.des?`<span class="tag ${/gan/i.test(a.des)?'blue':'red'}">${esc(a.des)}</span>`:''}</div><div class="sub">${esc(a.tipo||'')}</div></td><td class="r">${esc(a.nom||'—')}</td><td class="r sub">${esc(a.ipc||'—')}</td><td class="r ${pctCls(a.real)}">${esc(a.real||'—')}</td></tr>`).join('')}</tbody></table></div>`;
@@ -1503,11 +1508,58 @@ function vSalarioMac(){
     izq+=`<div class="tcard"><table class="tb"><thead><tr><th>Período</th><th class="r">Bruto</th><th class="r">Descuentos</th><th class="r">Neto</th><th class="r">Aumento</th></tr></thead><tbody>${d.hist.map((y,j)=>`<tr class="it" onclick="selSal(${j})" style="${j===S.sali?'background:#2f3a42':''}"><td>${esc(y.p)}</td><td class="r">${money(y.bruto)}</td><td class="r sub">${money(y.desc)}</td><td class="r">${money(y.neto)}</td><td class="r ${y.inc&&y.inc!=='0,00%'?'pos':'sub'}">${y.inc&&y.inc!=='0,00%'?'+'+esc(y.inc):'—'}</td></tr>`).reverse().join('')}</tbody></table></div>`;
     der+=`<div class="card"><h2>${esc(x.p)}</h2><div class="kv"><span>Neto</span><b>${money(x.neto)}</b></div><div class="kv"><span>Bruto</span>${money(x.bruto)}</div><div class="kv"><span>Descuentos</span>${money(x.desc)}</div><div class="kv"><span>Aumento</span><span class="${x.inc&&x.inc!=='0,00%'?'pos':''}">${x.inc&&x.inc!=='0,00%'?'+'+esc(x.inc):'—'}</span></div></div>`;
   }
+  der+=cardSalIpc();
   const prox=d.sim.find(s=>/pr[oó]ximo/i.test(s.p)),dif=d.sim.find(s=>/diferencia/i.test(s.p));
   if(prox)der+=`<div class="card"><h2>Próximo aumento (simulado)</h2><div class="kv"><span>Aumento</span><a href="#" onclick="event.preventDefault();formSalPct()" style="color:inherit" title="Cambiar el %"><b>${esc(prox.inc)}</b> ✎</a></div><div class="kv"><span>Neto proyectado</span>${money(prox.neto)}</div>${dif?`<div class="kv"><span>Diferencia de bolsillo</span><span class="pos">+${money(dif.neto)}</span></div>`:''}<div class="kv"><span>Bruto proyectado</span>${money(prox.bruto)}</div><div class="btns" style="margin-top:12px"><button class="btn" onclick="formSalPct()">Cambiar %</button><button class="btn pri" onclick="formSalConf()">Confirmar como aumento efectivo</button></div></div>`;
   return h+dash(izq,der,'minmax(0,1.5fr) minmax(0,1fr)');
 }
 
+
+
+
+// Inflación: tocar una barra muestra los datos de ese mes
+function selIpc(i){S.ipci=i;$('#view').innerHTML=vIpcMac(S.ipcD)}
+function ipcDetalle(d){
+  const ms=d.meses.filter(m=>m.ipc);if(!ms.length)return {bar:'',det:''};
+  if(S.ipci==null||S.ipci<0||S.ipci>=ms.length)S.ipci=ms.length-1;const m=ms[S.ipci];
+  const c=salVsIpc(),sx=c&&c.L.find(x=>x.k===m.k);
+  const bar=`<h2>IPC mensual ${esc(ms[0].k.slice(0,4))}</h2><p class="nota">Hacé clic en una barra para ver ese mes.</p>${barrasC(ms.map(x=>({v:pctNum(x.ipc),l:mesCorto(x.k),t:mesTxt(x.k)+': '+x.ipc})),S.ipci,'selIpc')}`;
+  const kv=(a,b,cls)=>b?`<div class="kv"><span>${a}</span><span class="${cls||''}">${esc(b)}</span></div>`:'';
+  const det=`<div style="font-weight:600;margin:12px 0 6px">${mesK(m.k)}${/curso|pendiente/i.test(m.est)?` <span class="tag blue">${esc(m.est)}</span>`:''}</div>${kv('IPC del mes',m.ipc)}${kv('Inflación acumulada del año',m.acum)}${kv('Rendimiento de la cartera',m.cart,pctCls(m.cart))}${kv('Real del mes',m.realMes,pctCls(m.realMes))}${kv('Real acumulado',m.realAcum,pctCls(m.realAcum))}${sx?`<div class="kv tap" onclick="go('salario')"><span>Tu salario en el año (${pctTxt(sx.sa)})</span>${veredicto(sx.real)} ›</div>`:''}`;
+  return {bar,det};
+}
+/* ---------- Salario vs. inflación (usa Panel IPC y Salario, sin pedir nada nuevo) ---------- */
+const MESES_ES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+// "Julio 2026" -> "2026-07"
+function salMesK(p){const m=String(p||'').toLowerCase().match(/([a-záéíóú]+)\s+(?:de\s+)?(\d{4})/);if(!m)return '';const i=MESES_ES.indexOf(m[1]);return i<0?'':m[2]+'-'+String(i+1).padStart(2,'0')}
+const pctTxt=n=>(n>0?'+':n<0?'−':'')+Math.abs(n).toFixed(1).replace('.',',')+'%';
+// Para cada mes del año con IPC publicado: cuánto subió el neto desde diciembre del año anterior vs. la inflación acumulada
+function salVsIpc(){
+  const ipc=S.ipcD,sal=S.salD;if(!ipc||!sal||!(ipc.meses||[]).length||!(sal.hist||[]).length)return null;
+  const H=sal.hist.map(h=>({k:salMesK(h.p),p:h.p,neto:h.neto})).filter(h=>h.k&&h.neto>0).sort((a,b)=>a.k<b.k?-1:1);if(!H.length)return null;
+  const ms=ipc.meses.filter(m=>m.ipc);if(!ms.length)return null;
+  const anio=ms[0].k.slice(0,4),vig=k=>{let r=null;H.forEach(h=>{if(h.k<=k)r=h});return r};
+  const base=vig((+anio-1)+'-12')||H[0];
+  let acc=1;const L=ms.map(m=>{acc*=1+pctNum(m.ipc)/100;const s=vig(m.k)||base,sp=(s.neto/base.neto-1)*100,ip=(acc-1)*100;return {k:m.k,ipc:pctNum(m.ipc),ia:ip,sa:sp,real:((1+sp/100)/(1+ip/100)-1)*100}});
+  // Desde el último aumento: inflación de los meses siguientes (solo si están en el panel)
+  const u=H[H.length-1],des=ms.filter(m=>m.k>u.k);let ult=null;
+  if(u.k>=anio+'-01'){const f=des.reduce((a,m)=>a*(1+pctNum(m.ipc)/100),1);ult={p:u.p,k:u.k,n:des.length,ip:(f-1)*100,real:(1/f-1)*100}}
+  return {anio,base,L,ult};
+}
+const veredicto=r=>Math.abs(r)<0.5?'<span class="sub" style="display:inline">a la par de la inflación</span>':r>0?`<span style="color:var(--grn)">${pctTxt(r)} por encima de la inflación</span>`:`<span style="color:var(--red)">${pctTxt(r)} por debajo de la inflación</span>`;
+// Barras dobles por mes: salario (izq.) e inflación (der.). Grises; el mes elegido toma color.
+function barras2(L,on,fn){const max=Math.max(...L.map(x=>Math.max(x.sa,x.ia)),1);
+  return `<div style="display:flex;align-items:flex-end;gap:6px;height:120px;margin:8px 0 4px">${L.map((x,i)=>`<div onclick="${fn}(${i})" style="flex:1;height:100%;display:flex;align-items:flex-end;gap:2px;cursor:pointer"><i style="flex:1;display:block;height:${Math.max(Math.round(Math.max(x.sa,0)/max*100),2)}%;border-radius:4px 4px 2px 2px;background:${i===on?'var(--blue)':'#4a5862'}"></i><i style="flex:1;display:block;height:${Math.max(Math.round(x.ia/max*100),2)}%;border-radius:4px 4px 2px 2px;background:${i===on?'#f5a05a':'#2f3a42'}"></i></div>`).join('')}</div><div style="display:flex;gap:6px">${L.map((x,i)=>`<small style="flex:1;text-align:center;font-size:10px;color:${i===on?'var(--tx)':'var(--mu)'}">${esc(mesCorto(x.k))}</small>`).join('')}</div>`}
+function selSI(i){S.sii=i;$('#view').innerHTML=S.tab==='salario'?vSalarioMac():vIpcMac(S.ipcD)}
+function cardSalIpc(){
+  const c=salVsIpc();if(!c)return '';
+  if(S.sii==null||S.sii<0||S.sii>=c.L.length)S.sii=c.L.length-1;const x=c.L[S.sii];
+  let h=`<div class="card"><h2>Tu salario vs. la inflación ${c.anio}</h2><p class="nota">Cuánto subió tu neto desde ${esc(c.base.p)} contra la inflación acumulada del año. Hacé clic en un mes.</p>${barras2(c.L,S.sii,'selSI')}
+  <div style="display:flex;gap:14px;font-size:12px;color:var(--mu);margin-top:8px"><span><i class="idot" style="background:var(--blue)"></i>Salario</span><span><i class="idot" style="background:#f5a05a"></i>Inflación</span></div>
+  <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><div style="font-weight:600;margin-bottom:6px">${mesK(x.k)}</div><div class="kv"><span>Tu salario en el año</span>${pctTxt(x.sa)}</div><div class="kv"><span>Inflación acumulada</span>${pctTxt(x.ia)}</div><div class="kv"><span>Poder de compra</span>${veredicto(x.real)}</div></div>`;
+  if(c.ult&&c.ult.n)h+=`<p class="sub" style="margin-top:10px">Desde tu último aumento (${esc(c.ult.p)}) la inflación fue ${pctTxt(c.ult.ip)} en ${c.ult.n} ${c.ult.n===1?'mes':'meses'}: tu neto perdió ${pctTxt(c.ult.real).replace('−','')} de poder de compra.</p>`;
+  return h+'</div>';
+}
 
 /* --- Salario editable (AppSalario.gs): % del simulador y confirmar el aumento --- */
 const salPctDe=t=>{const n=aNum(t);return isFinite(n)?n:0};
