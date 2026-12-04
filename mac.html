@@ -579,7 +579,7 @@ function vVencLista(d){
   let h=`<div class="hero"><small>Pendiente de pago</small><b>${money(d.totalPend.ars)}</b>${d.totalPend.usd?`<div class="usd">${money(d.totalPend.usd,'USD')}</div>`:''}</div>`;
   const fila=x=>{
     const late=!x.pagado&&x.dias<0,soon=!x.pagado&&x.dias>=0&&x.dias<=3;
-    const tag=x.pagado?'':late?'<span class="tag red">Vencido</span>':soon?`<span class="tag blue">${enDias(x.dias)}</span>`:'';
+    const tag=x.pagado?'':late?'<span class="tag red">Vencido</span>':!x.pagado&&x.dias===0?'<span class="tag red">Vence hoy</span>':soon?`<span class="tag blue">${enDias(x.dias)}</span>`:'';
     const sub=[x.cat,x.pagado||late||soon?'':enDias(x.dias),x.cierre?`cierra ${corto(x.cierre)}`:''].filter(Boolean).join(' · ');
     return `<div class="row"><div class="ic${late?' late':''}" style="font-size:12px;text-align:center;line-height:1.1">${esc(corto(x.f))}</div><div class="g"><div>${esc(x.item)}${tag}</div><div class="sub">${esc(sub)}</div></div><div class="r">${monto(x.ars,x.usd)}</div></div>`;
   };
@@ -1020,9 +1020,9 @@ function vVencEd(){
 }
 function filaV(x){
   const late=!x.pagado&&x.dias!=null&&x.dias<0,soon=!x.pagado&&x.dias!=null&&x.dias>=0&&x.dias<=3;
-  const tag=late?'<span class="tag red">Vencido</span>':soon?`<span class="tag blue">${enDias(x.dias)}</span>`:'';
+  const tag=late?'<span class="tag red">Vencido</span>':!x.pagado&&x.dias===0?'<span class="tag red">Vence hoy</span>':soon?`<span class="tag blue">${enDias(x.dias)}</span>`:'';
   const edit=x.ed.f||x.ed.ars||x.ed.usd;
-  return `<tr class="it" onclick="formVenc(${x.fila})"><td>${x.f?esc(corto(x.f)):'—'}</td><td>${esc(x.item)}${tag}${x.pend?'<span class="tag blue">Sin sincronizar</span>':''}</td><td class="sub">${esc(x.cat)}</td><td class="r">${x.ars?money(x.ars):'<span class="sub">—</span>'}</td><td class="r">${x.usd?money(x.usd,'USD'):'<span class="sub">—</span>'}</td>
+  return `<tr class="it"${edit?` onclick="formVenc(${x.fila})"`:' style="cursor:default"'}><td>${x.f?esc(corto(x.f)):'—'}</td><td>${esc(x.item)}${tag}${x.pend?'<span class="tag blue">Sin sincronizar</span>':''}</td><td class="sub">${esc(x.cat)}</td><td class="r">${x.ars?money(x.ars):'<span class="sub">—</span>'}</td><td class="r">${x.usd?money(x.usd,'USD'):'<span class="sub">—</span>'}</td>
   <td><button class="sw ${x.pagado?'on':''}" title="${x.pagado?'Marcar pendiente':'Marcar pagado'}" onclick="event.stopPropagation();pagado(${x.fila},this)"></button></td>
   <td class="ac">${x.pagado&&x.ed.f?`<button title="Lo deja pendiente con fecha un mes después; el pago de este mes queda en Movimientos" onclick="event.stopPropagation();proximoVenc(${x.fila},this)">Mes siguiente</button>`:''}${edit?`<button onclick="event.stopPropagation();formVenc(${x.fila})">Editar</button>`:'<span class="lock">automático</span>'}${edit?`<button class="x" onclick="event.stopPropagation();borrarVenc(${x.fila})">Borrar</button>`:''}</td></tr>`;
 }
@@ -1038,7 +1038,7 @@ async function pagado(fila,btn){
   catch(e){btn.disabled=false;btn.classList.toggle('on',x.pagado);toast(e.message,true)}
 }
 function formVenc(fila){
-  const x=S.ven.items.find(i=>i.fila===fila);if(!x)return;S.edit=x;
+  const x=S.ven.items.find(i=>i.fila===fila);if(!x||autoV(x))return;S.edit=x;
   abrir(`<h2>${esc(x.item)}</h2><form onsubmit="event.preventDefault();guardarVenc()"><div class="fg">
   <label class="s2">Fecha de vencimiento<input type="date" id="vF" value="${esc(x.f)}" ${x.ed.f?'':'disabled'}></label>
   <label>Monto en pesos<input id="vA" inputmode="decimal" value="${esc(aTxt(x.ars||''))}" placeholder="0,00" ${x.ed.ars?'':'disabled'} autocomplete="off"></label>
