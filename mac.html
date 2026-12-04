@@ -555,7 +555,7 @@ function vInicio(d){
   h+=`<div class="two"><div class="card"><small>Ingresos</small><b class="pos">${ppal(d.ing)}</b>${usdSub(d.ing)}</div>`;
   h+=`<div class="card"><small>${salLbl}</small><b class="${salCls}">${ppal(sal)}</b>${usdSub(sal)}</div></div>`;
   if(tot>0)h+=`<div class="card"><h2>${esc(d.catsTitulo)}</h2>${d.catsNota?`<p class="nota">${esc(d.catsNota)}</p>`:''}${dona(d.cats,tot,d.mes)}${d.cats.map((c,i)=>`<div class="row tap" data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${d.mes}','inicio')" title="Ver movimientos"><span class="dot" style="background:${COL[i%COL.length]}"></span><div class="g"><div>${esc(c.n)}</div></div><div class="r">${money(c.v)}<div class="sub">${(c.v/tot*100).toFixed(1).replace('.',',')}%${c.usd?` · ${money(c.usd,'USD')}`:''}</div></div></div>`).join('')}</div>`;
-  if(d.venc.length)h+=`<div class="card"><h2>Próximos vencimientos</h2>${d.venc.map(x=>`<div class="row"><div class="ic${x.vencido?' late':''}" style="font-size:12px;text-align:center;line-height:1.1">${esc(corto(x.f))}</div><div class="g"><div>${esc(x.item)}</div><div class="sub${x.vencido?' neg':''}">${x.vencido?'Vencido · ':''}${esc(x.cat)}</div></div><div class="r">${x.ars?money(x.ars):''}${x.usd?`<div class="sub">${money(x.usd,'USD')}</div>`:''}</div></div>`).join('')}</div>`;
+  if(d.venc.filter(x=>x.ars||x.usd).length)h+=`<div class="card"><h2>Próximos vencimientos</h2>${d.venc.filter(x=>x.ars||x.usd).map(x=>`<div class="row"><div class="ic${x.vencido?' late':''}" style="font-size:12px;text-align:center;line-height:1.1">${esc(corto(x.f))}</div><div class="g"><div>${esc(x.item)}</div><div class="sub${x.vencido?' neg':''}">${x.vencido?'Vencido · ':''}${esc(x.cat)}</div></div><div class="r">${x.ars?money(x.ars):''}${x.usd?`<div class="sub">${money(x.usd,'USD')}</div>`:''}</div></div>`).join('')}</div>`;
   (d.secciones||[]).forEach(s=>{
     h+=`<div class="card"><h2>${esc(s.titulo)}</h2>${s.filas.map(f=>`<div class="row"><div class="g"><div>${esc(f.label)}</div></div><div class="r">${esc(f.texto)}</div></div>`).join('')}</div>`;
   });
@@ -583,9 +583,10 @@ function vVencLista(d){
     const sub=[x.cat,x.pagado||late||soon?'':enDias(x.dias),x.cierre?`cierra ${corto(x.cierre)}`:''].filter(Boolean).join(' · ');
     return `<div class="row"><div class="ic${late?' late':''}" style="font-size:12px;text-align:center;line-height:1.1">${esc(corto(x.f))}</div><div class="g"><div>${esc(x.item)}${tag}</div><div class="sub">${esc(sub)}</div></div><div class="r">${monto(x.ars,x.usd)}</div></div>`;
   };
-  if(d.pendientes.length)h+=`<div class="card"><h2>Pendientes</h2>${d.pendientes.map(fila).join('')}</div>`;
+  const pe=d.pendientes.filter(x=>x.ars||x.usd),pa=d.pagados.filter(x=>x.ars||x.usd); // sin los de $0
+  if(pe.length)h+=`<div class="card"><h2>Pendientes</h2>${pe.map(fila).join('')}</div>`;
   else h+='<div class="empty"><b>Todo pago</b>No hay vencimientos pendientes.</div>';
-  if(d.pagados.length)h+=`<div class="card"><details><summary>Pagados (${d.pagados.length})</summary>${d.pagados.map(fila).join('')}</details></div>`;
+  if(pa.length)h+=`<div class="card"><details><summary>Pagados (${pa.length})</summary>${pa.map(fila).join('')}</details></div>`;
   return h;
 }
 function vTarjetas(d){
@@ -854,8 +855,8 @@ function iniPromedios(d){
 // Vencimientos (antes "Lo que viene"): vencimientos pendientes (vencidos y de hoy primero) + próximos cierres de tarjetas. Máximo 4.
 function iniViene(d,tj){
   const hoy=(tj&&tj.hoy)||hoyYmd(),dias=f=>{const a=f.split('-'),b=hoy.split('-');return Math.round((new Date(a[0],a[1]-1,a[2])-new Date(b[0],b[1]-1,b[2]))/864e5)};
-  const L=(d.venc||[]).map(x=>{const n=dias(x.f);return {f:x.f,n,t:x.item,s:n<0?(n===-1?'Venció ayer':'Venció hace '+(-n)+' días'):n===0?'Vence hoy':n===1?'Vence mañana':'Vence el '+corto(x.f),m:monto(x.ars,x.usd),late:n<=0,go:'venc'}});
-  ((tj&&tj.items)||[]).filter(t=>!/^varios$/i.test(t.banco)).forEach(t=>{
+  const L=(d.venc||[]).filter(x=>x.ars||x.usd).map(x=>{const n=dias(x.f);return {f:x.f,n,t:x.item,s:n<0?(n===-1?'Venció ayer':'Venció hace '+(-n)+' días'):n===0?'Vence hoy':n===1?'Vence mañana':'Vence el '+corto(x.f),m:monto(x.ars,x.usd),late:n<=0,go:'venc'}});
+  ((tj&&tj.items)||[]).filter(t=>!/^varios$/i.test(t.banco)&&(t.ars||t.usd)).forEach(t=>{
     const f=t.cierre&&t.cierre>=hoy?t.cierre:t.pcierre&&t.pcierre>=hoy?t.pcierre:'';if(!f)return;const n=dias(f);
     L.push({f,n,t:t.n,s:n===0?'Cierra hoy':n===1?'Cierra mañana':'Cierra el '+corto(f),m:f===t.cierre?monto(t.ars,t.usd):'',late:false,go:'tarj'})});
   L.sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:0);
@@ -1000,14 +1001,17 @@ async function confirmarBorrar(){
 }
 
 /* ---------- Vencimientos (editable) ---------- */
+// Vencimientos automáticos (tarjetas y préstamo: fecha y monto salen de fórmulas) y en cero
+const autoV=x=>!(x.ed&&(x.ed.f||x.ed.ars||x.ed.usd)),ceroV=x=>!x.ars&&!x.usd;
 function vVencEd(){
-  const d=S.ven,pend=d.items.filter(x=>!x.pagado),pag=d.items.filter(x=>x.pagado);
+  // Las tarjetas sin consumo (vencimiento en $0) no se muestran
+  const d=S.ven,its=d.items.filter(x=>!(autoV(x)&&ceroV(x))),pend=its.filter(x=>!x.pagado),pag=its.filter(x=>x.pagado);
   const tot=pend.reduce((a,x)=>({ars:a.ars+x.ars,usd:a.usd+x.usd}),{ars:0,usd:0});
   let h=`<div class="hero" style="text-align:left;margin:0 0 20px"><small>Pendiente de pago</small><b>${money(tot.ars)}</b>${tot.usd?`<div class="usd">${money(tot.usd,'USD')}</div>`:''}</div>`;
   const tabla=(t,items)=>`<div class="tcard"><h2>${t} (${items.length})</h2><table class="tb" style="table-layout:fixed"><colgroup><col style="width:90px"><col><col style="width:20%"><col style="width:140px"><col style="width:120px"><col style="width:90px"><col style="width:270px"></colgroup><thead><tr><th>Vence</th><th>Ítem</th><th>Categoría</th><th class="r">Pesos</th><th class="r">Dólares</th><th>Pagado</th><th></th></tr></thead><tbody>${items.map(filaV).join('')}</tbody></table></div>`;
   h+=pend.length?tabla('Pendientes',pend):'<div class="empty"><b>Todo pago</b>No hay vencimientos pendientes.</div>';
   if(pag.length)h+=tabla('Pagados',pag);
-  h+='<p class="sub">Las tarjetas y el préstamo toman la fecha y el monto de sus pestañas, por eso solo se marcan como pagados o se borran.</p>';
+  h+='<p class="sub">Las tarjetas y el préstamo toman la fecha y el monto de sus pestañas, por eso solo se marcan como pagados. Las tarjetas sin consumo ($0) no se muestran.</p>';
   return h;
 }
 function filaV(x){
@@ -1016,7 +1020,7 @@ function filaV(x){
   const edit=x.ed.f||x.ed.ars||x.ed.usd;
   return `<tr class="it" onclick="formVenc(${x.fila})"><td>${x.f?esc(corto(x.f)):'—'}</td><td>${esc(x.item)}${tag}${x.pend?'<span class="tag blue">Sin sincronizar</span>':''}</td><td class="sub">${esc(x.cat)}</td><td class="r">${x.ars?money(x.ars):'<span class="sub">—</span>'}</td><td class="r">${x.usd?money(x.usd,'USD'):'<span class="sub">—</span>'}</td>
   <td><button class="sw ${x.pagado?'on':''}" title="${x.pagado?'Marcar pendiente':'Marcar pagado'}" onclick="event.stopPropagation();pagado(${x.fila},this)"></button></td>
-  <td class="ac">${x.pagado&&x.ed.f?`<button title="Lo deja pendiente con fecha un mes después; el pago de este mes queda en Movimientos" onclick="event.stopPropagation();proximoVenc(${x.fila},this)">Mes siguiente</button>`:''}${edit?`<button onclick="event.stopPropagation();formVenc(${x.fila})">Editar</button>`:'<span class="lock">automático</span>'}<button class="x" onclick="event.stopPropagation();borrarVenc(${x.fila})">Borrar</button></td></tr>`;
+  <td class="ac">${x.pagado&&x.ed.f?`<button title="Lo deja pendiente con fecha un mes después; el pago de este mes queda en Movimientos" onclick="event.stopPropagation();proximoVenc(${x.fila},this)">Mes siguiente</button>`:''}${edit?`<button onclick="event.stopPropagation();formVenc(${x.fila})">Editar</button>`:'<span class="lock">automático</span>'}${edit?`<button class="x" onclick="event.stopPropagation();borrarVenc(${x.fila})">Borrar</button>`:''}</td></tr>`;
 }
 async function proximoVenc(fila,btn){
   const x=S.ven.items.find(i=>i.fila===fila);if(!x)return;btn.disabled=true;
@@ -1036,7 +1040,7 @@ function formVenc(fila){
   <label>Monto en pesos<input id="vA" inputmode="decimal" value="${esc(aTxt(x.ars||''))}" placeholder="0,00" ${x.ed.ars?'':'disabled'} autocomplete="off"></label>
   <label>Monto en dólares<input id="vU" inputmode="decimal" value="${esc(aTxt(x.usd||''))}" placeholder="0,00" ${x.ed.usd?'':'disabled'} autocomplete="off"></label>
   </div><div class="info">${esc(x.cat)}${!x.ed.f||!x.ed.ars||!x.ed.usd?' · los campos grises se calculan solos':''}</div><div class="err" id="fErr"></div>
-  <div class="btns"><button type="button" class="btn del" onclick="borrarVenc(S.edit.fila)">Borrar</button><button type="button" class="btn" onclick="cerrar()">Cancelar</button>${x.ed.f||x.ed.ars||x.ed.usd?'<button class="btn pri">Guardar</button>':''}</div></form>`);
+  <div class="btns">${autoV(x)?'':'<button type="button" class="btn del" onclick="borrarVenc(S.edit.fila)">Borrar</button>'}<button type="button" class="btn" onclick="cerrar()">Cancelar</button>${x.ed.f||x.ed.ars||x.ed.usd?'<button class="btn pri">Guardar</button>':''}</div></form>`);
   setTimeout(()=>{const e=$('#vF:not(:disabled)')||$('#vA:not(:disabled)');if(e)e.focus()},30);
 }
 async function guardarVenc(){
