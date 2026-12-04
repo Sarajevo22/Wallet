@@ -474,7 +474,10 @@ async function go(tab,fresh,quieto){
       $('#ttl').textContent='Cuotas';v.innerHTML=cargando;
       if(S.cvista==='fin'){S.cfin=await run('App_cuotasFin',!!fresh);v.innerHTML=vCuotasFin();return}
       const r=await Promise.all([run('App_cuotas',!!fresh),run('App_cuotasPorMes',!!fresh)]);
-      S.cq=r[0];S.cpm=r[1];if(!S.cpm.meses.find(m=>m.k===S.cuom))S.cuom=cuomDef(S.cpm);
+      S.cq=r[0];S.cpm=r[1];
+      // Datos guardados de antes (sin meses pagados): pedirlos de nuevo una vez
+      if(!fresh&&(S.cpm.meses||[]).length&&!S.cpm.meses.some(m=>'pasado' in m))S.cpm=await run('App_cuotasPorMes',true);
+      if(!S.cpm.meses.find(m=>m.k===S.cuom))S.cuom=cuomDef(S.cpm);
       v.innerHTML=vCuotas(S.cq);
     }else if(tab==='ia'){
       $('#ttl').textContent='Análisis con IA';if(!S.iames)S.iames=hoyK();

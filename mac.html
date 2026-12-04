@@ -781,7 +781,9 @@ async function go(tab,fresh,quieto){
       $('#ttl').textContent='Cuotas';v.innerHTML=cargando;
       // App_cuotasPorMes (AppFase4.gs, el mismo que usa el iPhone)
       if(S.cvista==='fin'){const f=await post('cuotasFin',{fresh:!!fresh});if(S.tab!=='cuotas')return;S.cfin=f;v.innerHTML=vCuotasFinMac();return}
-      const d=await post('cuotasPorMes',{fresh:!!fresh});if(S.tab!=='cuotas')return;
+      let d=await post('cuotasPorMes',{fresh:!!fresh});if(S.tab!=='cuotas')return;
+      // Datos guardados de antes (sin meses pagados): pedirlos de nuevo una vez
+      if(!fresh&&(d.meses||[]).length&&!d.meses.some(m=>'pasado' in m)){d=await post('cuotasPorMes',{fresh:true});if(S.tab!=='cuotas')return}
       S.cpm=d;if(!S.cuom||!(d.meses||[]).some(m=>m.k===S.cuom))S.cuom=cuomDef(d);v.innerHTML=vCuotasMac();
     }else if(tab==='anual'||tab==='consumos'){
       $('#ttl').textContent=T[tab][0];v.innerHTML=cargando;
