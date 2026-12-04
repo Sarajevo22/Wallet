@@ -185,18 +185,20 @@ body.fijo{overflow:hidden}
 .rb.ia svg{width:19px;height:19px;display:block;margin:auto}
 #asis{position:fixed;inset:0;z-index:40;display:none;background:rgba(5,8,10,0);transition:background .35s}
 #asis.on{display:block}
-#asis.abierta{background:rgba(5,8,10,.45);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
-.isla{position:absolute;left:50%;top:11px;transform:translateX(-50%);width:120px;max-height:36px;border-radius:20px;background:#000;color:#f4f7f8;overflow:hidden;
-  transition:width .5s cubic-bezier(.2,1,.3,1.08),max-height .5s cubic-bezier(.2,1,.3,1),border-radius .5s,box-shadow .4s;box-shadow:0 12px 40px rgba(0,0,0,.55)}
-#asis.abierta .isla{top:8px;width:calc(100% - 16px);max-width:540px;max-height:78vh;border-radius:30px;overflow-y:auto}
+#asis.abierta{background:rgba(5,8,10,.45)}
+#asis::before{content:'';position:absolute;inset:0;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);opacity:0;transition:opacity .35s;pointer-events:none}
+#asis.abierta::before{opacity:1}
+.isla{position:absolute;z-index:1;left:50%;top:11px;transform:translateX(-50%);width:120px;max-height:36px;border-radius:20px;background:#000;color:#f4f7f8;overflow:hidden;
+  transition:width .5s cubic-bezier(.2,1,.3,1.08),max-height .5s cubic-bezier(.2,1,.3,1),border-radius .5s,box-shadow .4s,background .35s;box-shadow:0 12px 40px rgba(0,0,0,.55)}
+#asis.abierta .isla{top:calc(env(safe-area-inset-top,0px) + 12px);width:calc(100% - 16px);max-width:540px;max-height:calc(78vh - env(safe-area-inset-top,0px));border-radius:30px;background:var(--card);box-shadow:0 0 0 1px var(--line),0 12px 40px rgba(0,0,0,.45);overflow-y:auto}
 .isla>*{opacity:0;transition:opacity .25s .18s}
 #asis.abierta .isla>*{opacity:1}
 .isla.piensa{animation:siri 2.4s linear infinite}
 @keyframes siri{0%{box-shadow:0 0 0 1.5px #5db4fb,0 0 26px rgba(93,180,251,.55)}33%{box-shadow:0 0 0 1.5px #b48cf2,0 0 26px rgba(180,140,242,.55)}66%{box-shadow:0 0 0 1.5px #ec7480,0 0 26px rgba(236,116,128,.55)}100%{box-shadow:0 0 0 1.5px #5db4fb,0 0 26px rgba(93,180,251,.55)}}
-.asf{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px;padding-top:max(12px,calc(env(safe-area-inset-top,0px) - 4px))}
+.asf{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px}
 .asf svg{width:20px;height:20px;flex:none}
 .asf input{flex:1;min-width:0;margin:0;background:none;border:0;padding:6px 0;color:#fff;font-size:17px;outline:none;border-radius:0}
-.asx{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:#1e2428;color:#9aa6ad;font-size:13px;cursor:pointer}
+.asx{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:#2e383f;color:#9aa6ad;font-size:13px;cursor:pointer}
 #asr{padding:0 18px 16px}
 #asr:empty{display:none}
 .as-q{color:#8d99a1;font-size:14px;margin-bottom:6px}
@@ -205,12 +207,12 @@ body.fijo{overflow:hidden}
 .as-p{color:#8d99a1;font-size:15px}
 .as-p i{font-style:normal;animation:asdot 1.2s infinite}.as-p i:nth-child(2){animation-delay:.2s}.as-p i:nth-child(3){animation-delay:.4s}
 @keyframes asdot{0%,100%{opacity:.2}50%{opacity:1}}
-.as-b{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin-top:12px;border:0;border-radius:16px;background:#1b2125;color:#fff;font:inherit;font-size:15px;padding:12px 14px;text-align:left;cursor:pointer}
+.as-b{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin-top:12px;border:0;border-radius:16px;background:#2e383f;color:#fff;font:inherit;font-size:15px;padding:12px 14px;text-align:left;cursor:pointer}
 .as-b span{color:#8d99a1;font-size:13px;display:block;margin-top:2px}
 .as-b b{font-weight:600}
 .as-b::after{content:'›';color:#8d99a1;font-size:20px}
 .as-o{margin-top:12px;color:#8d99a1;font-size:13px}
-.as-o button{display:flex;justify-content:space-between;gap:10px;width:100%;border:0;border-top:1px solid #1e2428;background:none;color:#dfe6ea;font:inherit;font-size:14px;padding:9px 0;text-align:left;cursor:pointer}
+.as-o button{display:flex;justify-content:space-between;gap:10px;width:100%;border:0;border-top:1px solid var(--line);background:none;color:#dfe6ea;font:inherit;font-size:14px;padding:9px 0;text-align:left;cursor:pointer}
 .as-o button:first-of-type{border-top:0}
 .as-o button em{font-style:normal;white-space:nowrap}
 .as-s{display:flex;flex-wrap:wrap;gap:8px}
