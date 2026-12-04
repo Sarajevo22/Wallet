@@ -579,7 +579,7 @@ function vVencLista(d){
   let h=`<div class="hero"><small>Pendiente de pago</small><b>${money(d.totalPend.ars)}</b>${d.totalPend.usd?`<div class="usd">${money(d.totalPend.usd,'USD')}</div>`:''}</div>`;
   const fila=x=>{
     const late=!x.pagado&&x.dias<0,soon=!x.pagado&&x.dias>=0&&x.dias<=3;
-    const tag=x.pagado?'':late?'<span class="tag red">Vencido</span>':!x.pagado&&x.dias===0?'<span class="tag red">Vence hoy</span>':soon?`<span class="tag blue">${enDias(x.dias)}</span>`:'';
+    const tag=x.pagado?'':late?'<span class="tag red">Vencido</span>':!x.pagado&&x.dias===0?'<span class="tag red">Hoy</span>':soon?`<span class="tag blue">${enDias(x.dias)}</span>`:'';
     const sub=[x.cat,x.pagado||late||soon?'':enDias(x.dias),x.cierre?`cierra ${corto(x.cierre)}`:''].filter(Boolean).join(' · ');
     return `<div class="row"><div class="ic${late?' late':''}" style="font-size:12px;text-align:center;line-height:1.1">${esc(corto(x.f))}</div><div class="g"><div>${esc(x.item)}${tag}</div><div class="sub">${esc(sub)}</div></div><div class="r">${monto(x.ars,x.usd)}</div></div>`;
   };
@@ -1020,7 +1020,7 @@ function vVencEd(){
 }
 function filaV(x){
   const late=!x.pagado&&x.dias!=null&&x.dias<0,soon=!x.pagado&&x.dias!=null&&x.dias>=0&&x.dias<=3;
-  const tag=late?'<span class="tag red">Vencido</span>':!x.pagado&&x.dias===0?'<span class="tag red">Vence hoy</span>':soon?`<span class="tag blue">${enDias(x.dias)}</span>`:'';
+  const tag=late?'<span class="tag red">Vencido</span>':!x.pagado&&x.dias===0?'<span class="tag red">Hoy</span>':soon?`<span class="tag blue">${enDias(x.dias)}</span>`:'';
   const edit=x.ed.f||x.ed.ars||x.ed.usd;
   return `<tr class="it"${edit?` onclick="formVenc(${x.fila})"`:' style="cursor:default"'}><td>${x.f?esc(corto(x.f)):'—'}</td><td>${esc(x.item)}${tag}${x.pend?'<span class="tag blue">Sin sincronizar</span>':''}</td><td class="sub">${esc(x.cat)}</td><td class="r">${x.ars?money(x.ars):'<span class="sub">—</span>'}</td><td class="r">${x.usd?money(x.usd,'USD'):'<span class="sub">—</span>'}</td>
   <td><button class="sw ${x.pagado?'on':''}" title="${x.pagado?'Marcar pendiente':'Marcar pagado'}" onclick="event.stopPropagation();pagado(${x.fila},this)"></button></td>
