@@ -78,7 +78,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .kv:first-of-type{border-top:0}
 .kv span{color:var(--mu)}
 .kv.tap{cursor:pointer}.kv.tap:hover{background:rgba(255,255,255,.04)}
-.bars{display:flex;align-items:flex-end;gap:6px;height:120px;margin:6px 0 4px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:140px;margin:6px 0 4px}
 .bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
 .bars i{display:block;width:100%;border-radius:6px 6px 3px 3px;background:#3a4a56;min-height:3px}
 .bars div.on i{background:var(--blue)}
@@ -765,7 +765,7 @@ async function go(tab,fresh,quieto){
       $('#ttl').textContent='Inicio';v.innerHTML=cargando;
       $('#acts').innerHTML=`<button class="btn ia" onclick="asisAbrir()" title="Preguntale a tu billetera (⌘K)">${ICO_IA}Preguntar</button>`;
       const [d,tj]=await Promise.all([run('App_inicio',!!fresh),post('edTarjetas').catch(()=>null)]);if(S.tab!=='inicio')return;
-      S.tjIni=tj;v.innerHTML=vInicioMac(d);
+      S.tjIni=tj;v.innerHTML=vInicioMac(d);iniPromedios(d);
     }else if(tab==='ia'){
       $('#ttl').textContent='Análisis con IA';if(!S.iames)S.iames=hoyK();
       if(S.iagen){v.innerHTML=vIA();return}
@@ -823,14 +823,35 @@ function vInicioMac(d){
   return h+`<div class="dash ini"><div>${iniBarra(d)}${iniMas(d)}</div><div><div class="card">${iniViene(d,S.tjIni)}</div></div></div>`;
 }
 /* ---------- Inicio minimalista (opción A) ---------- */
-// Barra fina con las 3 categorías más grandes + Otros. Tocar una abre sus movimientos.
+/* Gastos por categoría en Inicio: todas las categorías (7 + Otros) con barra; la rayita es el promedio
+   del año (meses anteriores "completos" de Resumen Anual, S.anIni) y ▲/▼ dice si este mes va arriba o abajo. */
+function promIni(mes){
+  const an=S.anIni;if(!an||!an.meses)return null;
+  const ms=an.meses.filter(m=>m.k<mes&&m.k>=String(+mes.slice(0,4)-1)+mes.slice(4)&&(m.cats||[]).length);if(!ms.length)return null;
+  const nc=m=>m.cats.filter(c=>c.v>0&&!/^pago tarjeta$/i.test(c.n)).length,mx=Math.max(...ms.map(nc));
+  const ok=ms.filter(m=>nc(m)>=mx*0.6);if(!ok.length)return null;
+  const p={};ok.forEach(m=>m.cats.forEach(c=>{if(!/^pago tarjeta$/i.test(c.n))p[c.n.trim().toLowerCase()]=(p[c.n.trim().toLowerCase()]||0)+c.v}));
+  Object.keys(p).forEach(k=>p[k]/=ok.length);return p;
+}
 function iniBarra(d){
   const tot=d.cats.reduce((a,c)=>a+c.v,0);if(!(tot>0))return '';
-  const top=d.cats.slice(0,3),resto=tot-top.reduce((a,c)=>a+c.v,0);
-  const seg=top.map((c,i)=>`<b style="flex:${c.v};background:${COL[i]}"></b>`).join('')+(resto>0?`<b style="flex:${resto};background:#56636c"></b>`:'');
-  return `<div class="card"><h2>En qué se fue<button class="lnk" onclick="go('consumos')">Ver todo ›</button></h2><div class="ibar">${seg}</div>${top.map((c,i)=>`<div class="kv tap" data-cat="${esc(c.n)}" onclick="verCat(this.dataset.cat,'${d.mes}','inicio')"><span><i class="idot" style="background:${COL[i]}"></i>${esc(c.n)}</span>${money(c.v)}</div>`).join('')}</div>`;
+  const top=d.cats.slice(0,7),resto=tot-top.reduce((a,c)=>a+c.v,0),P=promIni(d.mes);
+  const L=top.map(c=>({n:c.n,v:c.v,p:P?P[c.n.trim().toLowerCase()]||0:0}));if(resto>0)L.push({n:'Otros',v:resto,p:0,o:1});
+  S.iniL=L;S.iniD=d;if(!L.find(c=>c.n===S.icat))S.icat=L[0].n;
+  const max=Math.max(...L.map(c=>Math.max(c.v,c.p)),1),sel=L.find(c=>c.n===S.icat),col=c=>c.o?'#8a969e':colCat(c.n);
+  // Barras verticales grises; la elegida toma el color de su categoría. La rayita es el promedio mensual.
+  const barras=`<div style="display:flex;align-items:flex-end;gap:6px;height:140px;margin:6px 0 4px">${L.map((c,i)=>{const on=c===sel;
+    return `<div onclick="iniSel(${i})" style="flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer;position:relative"><i style="display:block;height:${Math.max(Math.round(c.v/max*100),2)}%;border-radius:6px 6px 3px 3px;background:${on?col(c):'#3a4650'};transition:background .2s"></i>${c.p?`<b style="position:absolute;left:-2px;right:-2px;height:2px;border-radius:1px;bottom:calc(${Math.round(c.p/max*100)}% - 1px);background:${on?'#e9eef1':'#6b7a84'}"></b>`:''}</div>`}).join('')}</div>
+    <div style="display:flex;gap:6px">${L.map(c=>`<small style="flex:1;min-width:0;text-align:center;font-size:10px;color:${c===sel?'var(--tx)':'var(--mu)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.n)}</small>`).join('')}</div>`;
+  const dif=sel.p?Math.round((sel.v-sel.p)/sel.p*100):null;
+  const det=`<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px;display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0"><div style="font-size:15px"><i class="idot" style="background:${col(sel)}"></i>${esc(sel.n)} <span class="sub" style="display:inline">· ${Math.round(sel.v/tot*100)}% del total</span></div><div class="sub" style="margin-top:3px">${dif==null?(sel.o?'Las demás categorías juntas':'Sin promedio todavía'):dif===0?'Igual que tu promedio mensual':`<span class="${dif>0?'neg':'pos'}">${dif>0?'▲':'▼'} ${Math.abs(dif)}% ${dif>0?'más':'menos'}</span> que tu promedio (${money(sel.p)})`}</div></div><div style="text-align:right;font-size:18px;font-weight:700;white-space:nowrap">${money(sel.v)}</div></div>${sel.o?'':`<button class="chip" style="width:100%;margin-top:10px;background:#2d373e" data-cat="${esc(sel.n)}" onclick="verCat(this.dataset.cat,'${d.mes}','inicio')">Ver movimientos ›</button>`}`;
+  return `<div class="card" id="igastos"><h2>Gastos por categoría<button class="lnk" onclick="go('consumos')">Ver todo ›</button></h2>${P?'<p class="nota">Hacé clic en una barra. La rayita es tu promedio mensual.</p>':'<p class="nota">Hacé clic en una barra para ver la categoría.</p>'}${barras}${det}</div>`;
 }
-// Lo que viene: vencimientos pendientes (vencidos y de hoy primero) + próximos cierres de tarjetas. Máximo 4.
+function iniSel(i){const c=S.iniL&&S.iniL[i];if(!c)return;S.icat=c.n;const b=$('#igastos');if(b)b.outerHTML=iniBarra(S.iniD)}
+function iniPromedios(d){
+  run('App_resumenAnual').then(an=>{S.anIni=an;const b=$('#igastos');if(b&&S.tab==='inicio')b.outerHTML=iniBarra(d)}).catch(()=>{});
+}
+// Vencimientos (antes "Lo que viene"): vencimientos pendientes (vencidos y de hoy primero) + próximos cierres de tarjetas. Máximo 4.
 function iniViene(d,tj){
   const hoy=(tj&&tj.hoy)||hoyYmd(),dias=f=>{const a=f.split('-'),b=hoy.split('-');return Math.round((new Date(a[0],a[1]-1,a[2])-new Date(b[0],b[1]-1,b[2]))/864e5)};
   const L=(d.venc||[]).map(x=>{const n=dias(x.f);return {f:x.f,n,t:x.item,s:n<0?(n===-1?'Venció ayer':'Venció hace '+(-n)+' días'):n===0?'Vence hoy':n===1?'Vence mañana':'Vence el '+corto(x.f),m:monto(x.ars,x.usd),late:n<=0,go:'venc'}});
@@ -839,7 +860,7 @@ function iniViene(d,tj){
     L.push({f,n,t:t.n,s:n===0?'Cierra hoy':n===1?'Cierra mañana':'Cierra el '+corto(f),m:f===t.cierre?monto(t.ars,t.usd):'',late:false,go:'tarj'})});
   L.sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:0);
   const it=L.slice(0,4);
-  return `<h2>Lo que viene</h2>${it.length?it.map(x=>`<div class="row tap" onclick="go('${x.go}')"><div class="g"><div>${esc(x.t)}</div><div class="sub${x.late?' neg':''}">${esc(x.s)}</div></div><div class="r">${x.m}</div></div>`).join(''):'<p class="sub">Nada pendiente por ahora.</p>'}`;
+  return `<h2>Vencimientos</h2>${it.length?it.map(x=>`<div class="row tap" onclick="go('${x.go}')"><div class="g"><div>${esc(x.t)}</div><div class="sub${x.late?' neg':''}">${esc(x.s)}</div></div><div class="r">${x.m}</div></div>`).join(''):'<p class="sub">Nada pendiente por ahora.</p>'}`;
 }
 // Resto del Dashboard (carteras, saldo líquido, estimado del mes próximo), plegado
 function iniMas(d){
