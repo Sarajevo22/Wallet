@@ -380,6 +380,10 @@ const BAJAR=(fn,a)=>enviar(fn,a);
    (Movimientos y sus cuotas, desde enero del año pasado) y los análisis de IA guardados,
    así están disponibles al instante y sin conexión. */
 DATOS.pt=DATOS.pt||{};DATOS.sucio=DATOS.sucio||{};DATOS.ut=DATOS.ut||0;
+// Liviano: de los meses anteriores guardados quedan solo los últimos 3 (los más viejos se vuelven a pedir si los abrís)
+(()=>{const d=new Date();d.setMonth(d.getMonth()-3);const lim=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');let n=0;
+  Object.keys(DATOS.d).forEach(k=>{const m=k.split('|')[1]||'';if(/^\d{4}-\d{2}$/.test(m)&&m<lim){delete DATOS.d[k];delete DATOS.v[k];delete DATOS.pt[k];delete DATOS.sucio[k];n++}});
+  if(n)setTimeout(()=>{try{ALM.setItem(DKEY,JSON.stringify(DATOS))}catch(e){}},2000)})();
 const mesDeClave=k=>(k.split('|')[1]||'');
 const mesPasado=k=>{const m=mesDeClave(k);return /^\d{4}-\d{2}$/.test(m)&&m<hoyK()};
 // ¿Se puede mostrar lo guardado sin esperar?
@@ -408,7 +412,10 @@ function refrescar(k,bajar){
 }
 // Precarga en segundo plano (de a una llamada, sin apurar la carga inicial)
 let precT=0,precargando=false;
-function programarPrecarga(){clearTimeout(precT);precT=setTimeout(precargar,4000)}
+// Precarga de meses anteriores APAGADA (05/12): en el iPhone bajar y guardar ~45 meses en segundo plano la volvía lenta.
+// Cada mes se baja recién cuando lo abrís y queda guardado. Para volver a activarla: PRECARGA=true.
+const PRECARGA=false;
+function programarPrecarga(){if(!PRECARGA)return;clearTimeout(precT);precT=setTimeout(precargar,4000)}
 async function precargar(){
   if(precargando||!navigator.onLine||!CFG.get('url')||!CFG.get('key'))return;
   precargando=true;
