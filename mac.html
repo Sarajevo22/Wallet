@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Billetera">
 <meta name="theme-color" content="#0f1316">
 <meta name="robots" content="noindex">
-<link rel="manifest" href="manifest-mac.json">
+<link rel="manifest" href="manifest-mac.json" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
 <style>
@@ -276,7 +276,7 @@ details.imas[open] summary::after{content:''}
   <section id="main">
     <div id="top"><h1 id="ttl">Inicio</h1><div id="acts"></div><button class="rb ojo" id="bOjo" aria-label="Ocultar montos" onclick="ojo()"></button><button class="rb" title="Actualizar (⌘R)" onclick="go(S.tab,true)">&#8635;</button></div>
     <div id="est" class="est"></div>
-    <button id="vnueva" class="vnueva" onclick="actualizarApp()">Hay una versión nueva de la app · <b>Actualizar</b></button>
+    <button id="vnueva" class="vnueva" onclick="actualizarApp()">Hay una versión nueva de la app · <b>Actualizar</b></button><button id="vsesion" class="vnueva" onclick="volverAEntrar()">Se venció tu acceso a la app · <b>Volver a entrar</b></button>
     <main id="view"></main>
   </section>
 </div>
@@ -442,6 +442,19 @@ function versionNueva(){
     const b=$('#vnueva');if(b)b.classList.add('on');
   }).catch(()=>{});
 }
+/* Acceso privado (Cloudflare Access): si sw.js vio que venció la sesión, deja la marca "__sesion_vencida".
+   La app sigue andando desde la copia guardada; "Volver a entrar" abre la página sin pasar por la copia
+   (con ?entrar) para que aparezca el login de Cloudflare y, al volver, se baje la versión al día. */
+function sesionVencida(){
+  if(!window.caches)return;
+  if(/[?&]entrar\b/.test(location.search)){
+    try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
+    caches.keys().then(ks=>ks.forEach(n=>caches.open(n).then(c=>c.delete('__sesion_vencida')))).catch(()=>{});
+    return;
+  }
+  caches.match('__sesion_vencida').then(r=>{const b=$('#vsesion');if(b)b.classList.toggle('on',!!r)}).catch(()=>{});
+}
+function volverAEntrar(){location.href=location.pathname+'?entrar=1'}
 function actualizarApp(){caches.keys().then(ks=>Promise.all(ks.map(n=>caches.open(n).then(c=>c.delete('__version_nueva'))))).finally(()=>location.reload())}
 const nuevoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 const ESCRIBE={edSalarioPct:1,edSalarioConfirmar:1,edMovGuardar:1,edMovBorrar:1,edVencPagado:1,edVencProximo:1,edVencGuardar:1,edVencNuevo:1,edVencBorrar:1,edTarjetaGuardar:1,edActivoGuardar:1,analisisIA:1};
@@ -1867,8 +1880,8 @@ document.addEventListener('keydown',e=>{
 nav();estadoCola();
 if(CFG.get('url')&&CFG.get('key')){go('inicio');sincronizar();if(!navigator.onLine)estado('sinred')}else config();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-setTimeout(versionNueva,3000);setTimeout(versionNueva,15000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(versionNueva,3000)});
+sesionVencida();setTimeout(versionNueva,3000);setTimeout(versionNueva,15000);setTimeout(sesionVencida,15000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){setTimeout(versionNueva,3000);setTimeout(sesionVencida,3000)}});
 </script>
 <script>Candado.iniciar({app:'billeteramac',prefijo:'billeteramac_',minutos:30,nombre:'Mac'});</script>
 </body>
