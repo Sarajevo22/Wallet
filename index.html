@@ -19,7 +19,7 @@
 html{background:var(--bg)}
 html,body{background:var(--bg);color:var(--tx);font:16px/1.35 ui-rounded,-apple-system,"SF Pro Rounded","Segoe UI",sans-serif}
 body{background:linear-gradient(#27343e 0,var(--bg) 360px) no-repeat var(--bg);min-height:100vh}
-#app{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px calc(env(safe-area-inset-bottom,0px) + 112px)}
+#app{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px calc(env(safe-area-inset-bottom,0px) + 124px)}
 header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
 h1{font-size:15px;font-weight:600;color:var(--mu)}
 .rb{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--tx);font-size:18px}
@@ -68,7 +68,9 @@ input{width:100%;margin-bottom:6px}
 input::placeholder{color:var(--mu)}
 .empty{text-align:center;color:var(--mu);padding:40px 10px}
 .empty b{display:block;color:var(--tx);margin-bottom:4px}
-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:calc(100% - 24px);max-width:496px;padding:6px;border-radius:32px;background:rgba(36,45,51,.92);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--line)}
+/* Velo inferior: lo que pasa por debajo de la barra se ve difuminado y se funde con el fondo */
+body::after{content:'';position:fixed;left:0;right:0;bottom:0;z-index:2;height:calc(env(safe-area-inset-bottom,0px) + 112px);pointer-events:none;background:linear-gradient(to top,var(--bg) 0,rgba(18,22,26,.9) 55%,rgba(18,22,26,0));-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);-webkit-mask-image:linear-gradient(to top,#000 70%,transparent);mask-image:linear-gradient(to top,#000 70%,transparent)}
+nav{z-index:3;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:calc(100% - 24px);max-width:496px;padding:6px;border-radius:32px;background:rgba(36,45,51,.92);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--line)}
 /* Barra desplazable: todas las pestañas en fila, se arrastra con el dedo; el borde se esfuma donde hay más */
 nav .in{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border-radius:26px}
 nav .in::-webkit-scrollbar{display:none}
