@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Billetera">
 <meta name="theme-color" content="#12161a">
 <meta name="robots" content="noindex">
-<link rel="manifest" href="manifest.json">
+<link rel="manifest" href="manifest.json" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
 <style>
@@ -232,7 +232,7 @@ body.fijo{overflow:hidden}
 </head>
 <body>
 <div id="app">
-  <header><h1 id="ttl">Inicio</h1><div class="hb"><button class="rb ia" id="bIA" aria-label="Preguntale a tu billetera" onclick="asisAbrir()" style="display:none"></button><button class="rb mas" id="bNuevo" aria-label="Nuevo movimiento" onclick="formMov(0)" style="display:none">+</button><button class="rb ojo" id="bOjo" aria-label="Ocultar montos" onclick="ojo()"></button><button class="rb" aria-label="Actualizar" onclick="go(S.tab,true)">&#8635;</button></div></header><div id="est" class="est"></div><button id="vnueva" class="vnueva" onclick="actualizarApp()">Hay una versión nueva de la app · <b>Actualizar</b></button>
+  <header><h1 id="ttl">Inicio</h1><div class="hb"><button class="rb ia" id="bIA" aria-label="Preguntale a tu billetera" onclick="asisAbrir()" style="display:none"></button><button class="rb mas" id="bNuevo" aria-label="Nuevo movimiento" onclick="formMov(0)" style="display:none">+</button><button class="rb ojo" id="bOjo" aria-label="Ocultar montos" onclick="ojo()"></button><button class="rb" aria-label="Actualizar" onclick="go(S.tab,true)">&#8635;</button></div></header><div id="est" class="est"></div><button id="vnueva" class="vnueva" onclick="actualizarApp()">Hay una versión nueva de la app · <b>Actualizar</b></button><button id="vsesion" class="vnueva" onclick="volverAEntrar()">Se venció tu acceso a la app · <b>Volver a entrar</b></button>
   <main id="view"></main>
 </div>
 <nav id="nav"></nav>
@@ -412,6 +412,19 @@ function versionNueva(){
     const b=$('#vnueva');if(b)b.classList.add('on');
   }).catch(()=>{});
 }
+/* Acceso privado (Cloudflare Access): si sw.js vio que venció la sesión, deja la marca "__sesion_vencida".
+   La app sigue andando desde la copia guardada; "Volver a entrar" abre la página sin pasar por la copia
+   (con ?entrar) para que aparezca el login de Cloudflare y, al volver, se baje la versión al día. */
+function sesionVencida(){
+  if(!window.caches)return;
+  if(/[?&]entrar\b/.test(location.search)){
+    try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
+    caches.keys().then(ks=>ks.forEach(n=>caches.open(n).then(c=>c.delete('__sesion_vencida')))).catch(()=>{});
+    return;
+  }
+  caches.match('__sesion_vencida').then(r=>{const b=$('#vsesion');if(b)b.classList.toggle('on',!!r)}).catch(()=>{});
+}
+function volverAEntrar(){location.href=location.pathname+'?entrar=1'}
 function actualizarApp(){caches.keys().then(ks=>Promise.all(ks.map(n=>caches.open(n).then(c=>c.delete('__version_nueva'))))).finally(()=>location.reload())}
 async function pedir(params){
   const url=CFG.get('url'),key=CFG.get('key');
@@ -1799,8 +1812,8 @@ if(ED()&&COLA.ops.length&&navigator.onLine)setTimeout(vaciarCola,1500);
 if(CFG.get('url')&&CFG.get('key')){go('inicio');sincronizar();if(!navigator.onLine)estado('sinred')}else config();
 // La app queda guardada en el iPhone para abrir sin conexión (sw.js)
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-setTimeout(versionNueva,3000);setTimeout(versionNueva,15000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(versionNueva,3000)});
+sesionVencida();setTimeout(versionNueva,3000);setTimeout(versionNueva,15000);setTimeout(sesionVencida,15000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){setTimeout(versionNueva,3000);setTimeout(sesionVencida,3000)}});
 
 </script>
 <script>Candado.iniciar({app:'billetera',prefijo:'billetera_',minutos:3,nombre:'iPhone'});</script>
