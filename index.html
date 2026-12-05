@@ -70,15 +70,20 @@ input::placeholder{color:var(--mu)}
 .empty b{display:block;color:var(--tx);margin-bottom:4px}
 /* Velo inferior: lo que pasa por debajo de la barra se ve difuminado y se funde con el fondo */
 body::after{content:'';position:fixed;left:0;right:0;bottom:0;z-index:2;height:calc(env(safe-area-inset-bottom,0px) + 112px);pointer-events:none;background:linear-gradient(to top,var(--bg) 0,rgba(18,22,26,.9) 55%,rgba(18,22,26,0));-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);-webkit-mask-image:linear-gradient(to top,#000 70%,transparent);mask-image:linear-gradient(to top,#000 70%,transparent)}
-nav{z-index:3;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:calc(100% - 24px);max-width:496px;padding:6px;border-radius:32px;background:rgba(36,45,51,.92);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--line)}
-/* Barra desplazable: todas las pestañas en fila, se arrastra con el dedo; el borde se esfuma donde hay más */
-nav .in{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border-radius:26px}
-nav .in::-webkit-scrollbar{display:none}
-nav .in.fd{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
-nav .in.fi{-webkit-mask-image:linear-gradient(90deg,transparent,#000 15%);mask-image:linear-gradient(90deg,transparent,#000 15%)}
-nav .in.fi.fd{-webkit-mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent);mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent)}
-nav button{flex:none;min-width:66px;border:0;background:none;color:var(--tx);border-radius:26px;padding:8px 10px 7px;font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;white-space:nowrap}
+nav{z-index:4;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:calc(100% - 24px);max-width:496px;padding:6px;border-radius:32px;background:rgba(36,45,51,.92);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--line)}
+/* Barra fija: 4 pestañas + Más; Más abre una grilla con el resto */
+nav .in{display:flex;gap:2px}
+nav button{flex:1 1 auto;min-width:0;border:0;background:none;color:var(--tx);border-radius:26px;padding:8px 4px 7px;font:inherit;font-size:11px;letter-spacing:-.1px;display:flex;flex-direction:column;align-items:center;gap:3px;white-space:nowrap}
+@media(max-width:360px){nav button{font-size:10px;padding:8px 2px 7px;letter-spacing:-.2px}}
 nav button.on{background:#0d1114;font-weight:600}
+#masg{position:fixed;inset:0;z-index:3;background:rgba(0,0,0,.5);display:none;align-items:flex-end}
+#masg.on{display:flex}
+#masg .p{width:100%;max-width:520px;margin:0 auto;background:#1d252b;border-radius:28px 28px 0 0;padding:18px 14px calc(env(safe-area-inset-bottom,0px) + 96px)}
+#masg h2{font-size:15px;font-weight:600;color:var(--mu);margin:0 4px 12px}
+#masg .g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#masg .g button{border:0;background:#262f36;color:var(--tx);border-radius:18px;padding:14px 2px 12px;font:inherit;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:7px;white-space:nowrap}
+#masg .g button.on{background:#e9eef1;color:#12161a;font-weight:600}
+#masg svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .seg{display:flex;gap:4px;background:var(--card);border-radius:999px;padding:4px;margin-bottom:16px}
 .seg button{flex:1;border:0;background:none;color:var(--mu);font:inherit;font-size:15px;border-radius:999px;padding:8px 0}
@@ -236,6 +241,7 @@ body.fijo{overflow:hidden}
   <main id="view"></main>
 </div>
 <nav id="nav"></nav>
+<div id="masg" onclick="if(event.target===this)mas(false)"><div class="p"><h2>Más pestañas</h2><div class="g" id="masgg"></div></div></div>
 <div id="modal" onclick="if(event.target===this)cerrar()"><div class="p" id="mp"></div></div>
 <div id="toast"></div>
 <div id="asis" onclick="if(event.target===this)asisCerrar()"><div class="isla" id="isla"></div></div>
@@ -527,9 +533,11 @@ const IC={
  salario:'<rect x="2" y="6" width="20" height="13" rx="3"/><circle cx="12" cy="12.5" r="2.6"/>',
  ipc:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
  ia:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
+ mas:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
  config:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'};
-// Mismo orden que la barra lateral de la Mac
+// Mismo orden que la barra lateral de la Mac; las primeras FIJAS van en la barra, el resto en la grilla de Más
 const TABS=[['inicio','Inicio'],['movs','Movimientos'],['venc','Vencimientos'],['tarj','Tarjetas'],['cuotas','Cuotas'],['prest','Crédito'],['consumos','Gastos'],['super','Mercadería'],['anual','Resumen'],['activos','Activos'],['salario','Salario'],['ipc','Inflación'],['ia','Análisis IA'],['config','Ajustes']];
+const FIJAS=4;
 const S={tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,venc:null,cmes:'',cat:'',volver:'',cuo:null,dia:'',smk:'',ssub:'',gvista:'mes',ganio:'',gcat:'',svista:'mes',sanio:'',sprod:15,sup:null,smes:null,an:null,ames:'',sal:null,sali:-1,cq:null,cpm:null,cuom:'',cvista:'vig',cfin:null,ia:{},iames:'',iavista:'mov',iagen:false,iaerr:'',ult:{},L:null,edit:null,ven:null,tj:null,act:null,verPag:false};
 // Días hasta una fecha en palabras
 const enDias=n=>n===0?'Hoy':n===1?'Mañana':n===-1?'Ayer':n<0?`Hace ${-n} días`:`En ${n} días`;
@@ -541,18 +549,18 @@ const mesCorto=k=>{const p=k.split('-');return new Date(p[0],p[1]-1,1).toLocaleD
 function nav(){
   const bn=$('#bNuevo');if(bn)bn.style.display=ED()&&!['x','config'].includes(S.tab)?'':'none';
   const bi=$('#bIA');if(bi){bi.style.display=ED()&&S.tab==='inicio'?'':'none';if(!bi.innerHTML)bi.innerHTML=ICO_IA}
-  const n=$('#nav');
+  const n=$('#nav'),g=$('#masgg');
+  const bt=t=>`<button data-t="${t[0]}" onclick="mas(false);${t[0]==='movs'?'verMovs()':t[0]==='config'?'config()':`go('${t[0]}')`}"><svg viewBox="0 0 24 24">${IC[t[0]]}</svg>${t[1]}</button>`;
   if(!n.firstChild){
-    n.innerHTML='<div class="in">'+TABS.map(t=>`<button data-t="${t[0]}" onclick="${t[0]==='movs'?'verMovs()':t[0]==='config'?'config()':`go('${t[0]}')`}"><svg viewBox="0 0 24 24">${IC[t[0]]}</svg>${t[1]}</button>`).join('')+'</div>';
-    n.firstChild.addEventListener('scroll',navBordes,{passive:true});addEventListener('resize',navBordes);
+    n.innerHTML='<div class="in">'+TABS.slice(0,FIJAS).map(bt).join('')+`<button data-t="mas" aria-label="Más pestañas" onclick="mas()"><svg viewBox="0 0 24 24">${IC.mas}</svg>Más</button></div>`;
+    g.innerHTML=TABS.slice(FIJAS).map(bt).join('');
   }
-  let act=null;n.querySelectorAll('button').forEach(b=>{const on=b.dataset.t===S.tab;b.classList.toggle('on',on);if(on)act=b});
-  // La pestaña activa se centra sola (solo cuando cambia, para no mover la barra mientras la arrastrás)
-  if(act&&S.navT!==S.tab){const i=n.firstChild,x=act.offsetLeft-(i.clientWidth-act.offsetWidth)/2;i.scrollTo({left:Math.max(0,x),behavior:S.navT?'smooth':'auto'})}
-  S.navT=S.tab;navBordes();
+  const enMas=TABS.slice(FIJAS).some(t=>t[0]===S.tab),ab=$('#masg').classList.contains('on');
+  n.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t==='mas'?ab||enMas:!ab&&b.dataset.t===S.tab));
+  g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));
 }
-// Esfuma el borde izquierdo/derecho de la barra cuando hay más pestañas de ese lado
-function navBordes(){const i=$('#nav .in');if(!i)return;i.classList.toggle('fi',i.scrollLeft>4);i.classList.toggle('fd',i.scrollLeft+i.clientWidth<i.scrollWidth-4)}
+// Abre/cierra la grilla de Más (sin argumento, alterna)
+function mas(on){const m=$('#masg');if(on===undefined)on=!m.classList.contains('on');m.classList.toggle('on',on);document.body.classList.toggle('fijo',on||$('#modal').classList.contains('on'));nav()}
 function fase(nombre,n){
   S.tab='x';nav();$('#ttl').textContent=nombre;
   $('#view').innerHTML=`<div class="empty"><b>${esc(nombre)}</b>Esta pantalla llega en la Fase ${n}.</div>`;
@@ -1790,6 +1798,7 @@ function resaltar(n){
   el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');
 }
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&$('#masg').classList.contains('on')){mas(false);return}
   if(e.key==='Escape'&&$('#asis').classList.contains('on')){e.preventDefault();e.stopImmediatePropagation();asisCerrar();return}
   if((e.metaKey||e.ctrlKey)&&(e.key==='k'||e.key==='K')){e.preventDefault();asisAbrir()}
 },true);
