@@ -1330,9 +1330,11 @@ async function guardarAporte(tipo){
 /* ---------- Súper: clic en un mes (barras) y en una subcategoría ---------- */
 function verSub(n){S.ssub=S.ssub===n?'':n;$('#view').innerHTML=vSuperMac()}
 function verMesSup(k){S.sm=k;S.ssub='';$('#view').innerHTML=vSuperMac()}
+// Mismo día: el ticket cargado último arriba (el servidor manda cada día en orden de fila, el más viejo primero). Los productos de cada ticket quedan en su orden.
+function ultCargados(cs){const g=[];let k='';cs.forEach(c=>{const key=c.f+'|'+c.com;if(key!==k||!g.length){g.push({f:c.f,i:g.length,cs:[]});k=key}g[g.length-1].cs.push(c)});return g.sort((a,b)=>a.f<b.f?1:a.f>b.f?-1:b.i-a.i).flatMap(x=>x.cs)}
 function comprasTabla(cs,conSub){
   let h='',k='';
-  cs.forEach(c=>{const key=c.f+'|'+c.com;
+  ultCargados(cs).forEach(c=>{const key=c.f+'|'+c.com;
     if(key!==k){k=key;h+=`<tr class="dia"><td colspan="${conSub?3:2}">${esc(diaTxt(c.f))} · ${esc(c.com)}</td></tr>`}
     h+=`<tr><td style="overflow-wrap:anywhere">${esc(c.p)}</td>${conSub?`<td class="ds"><span class="cdot" style="background:${colCat(c.sub)}"></span>${esc(c.sub)}</td>`:''}<td class="r">${money(c.m)}</td></tr>`;});
   // Ancho fijo: los nombres largos se cortan con "…" en vez de estirar la tabla fuera de la tarjeta

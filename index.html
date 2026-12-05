@@ -1032,9 +1032,11 @@ function vSuper(d){
   return h;
 }
 // Lista de compras del súper agrupada por día y comercio
+// Mismo día: el ticket cargado último arriba (el servidor manda cada día en orden de fila, el más viejo primero). Los productos de cada ticket quedan en su orden.
+function ultCargados(cs){const g=[];let k='';cs.forEach(c=>{const key=c.f+'|'+c.com;if(key!==k||!g.length){g.push({f:c.f,i:g.length,cs:[]});k=key}g[g.length-1].cs.push(c)});return g.sort((a,b)=>a.f<b.f?1:a.f>b.f?-1:b.i-a.i).flatMap(x=>x.cs)}
 function comprasSuper(cs,conSub){
   let h='',k='',abierto=false;
-  cs.forEach(c=>{const key=c.f+'|'+c.com;
+  ultCargados(cs).forEach(c=>{const key=c.f+'|'+c.com;
     if(key!==k){if(abierto)h+='</div>';k=key;h+=`<div class="dn">${esc(diaTxt(c.f))} · ${esc(c.com)}</div><div class="card" style="padding:4px 16px">`;abierto=true}
     h+=`<div class="row"><div class="g"><div>${esc(c.p)}</div>${conSub?`<div class="sub"><span class="cdot" style="background:${colCat(c.sub)}"></span>${esc(c.sub)}</div>`:''}</div><div class="r">${money(c.m)}</div></div>`;});
   return h+(abierto?'</div>':'');
