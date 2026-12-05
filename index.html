@@ -567,9 +567,13 @@ async function go(tab,fresh,quieto){
   try{
     if(tab==='inicio'){
       $('#ttl').textContent='Inicio';v.innerHTML=cargando;
-      const d=await run('App_inicio',!!fresh);v.innerHTML=vInicio(d);iniPromedios(d);
-      // Cierres de tarjetas (solo con clave de edición); se suman cuando llegan
-      if(ED())post('edTarjetas').then(tj=>{S.tjIni=tj;const b=$('#viene');if(b&&S.tab==='inicio')b.innerHTML=iniViene(d,tj)}).catch(()=>{});
+      // Si el Resumen Anual ya está guardado, se usa de una: Inicio se dibuja una sola vez (sin saltos)
+      const ya=!S.anIni&&alInstante(claveD('resumenAnual',''));
+      const r=await Promise.all([run('App_inicio',!!fresh),ya?run('App_resumenAnual').catch(()=>null):null]);
+      const d=r[0];if(r[1])S.anIni=r[1];
+      v.innerHTML=vInicio(d);iniPromedios(d);
+      // Cierres de tarjetas (solo con clave de edición); se suman cuando llegan (y solo si cambiaron)
+      if(ED())post('edTarjetas').then(tj=>{if(tj===S.tjIni)return;S.tjIni=tj;const b=$('#viene');if(b&&S.tab==='inicio')b.innerHTML=iniViene(d,tj)}).catch(()=>{});
     }else if(tab==='movs'){
       $('#ttl').textContent='Movimientos';v.innerHTML=cargando;
       if(S.cat){
@@ -677,7 +681,7 @@ function iniBarra(d){
 }
 function iniSel(i){vbarSel('igastos',i)}
 function iniPromedios(d){
-  run('App_resumenAnual').then(an=>{S.anIni=an;const b=$('#igastos');if(b&&S.tab==='inicio')b.outerHTML=iniBarra(d)}).catch(()=>{});
+  run('App_resumenAnual').then(an=>{if(an===S.anIni)return;S.anIni=an;const b=$('#igastos');if(b&&S.tab==='inicio')b.outerHTML=iniBarra(d)}).catch(()=>{});
 }
 // Vencimientos (antes "Lo que viene"): vencimientos pendientes (vencidos y de hoy primero) + próximos cierres de tarjetas. Máximo 4.
 function iniViene(d,tj){
