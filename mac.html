@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Billetera">
 <meta name="theme-color" content="#0f1316">
 <meta name="robots" content="noindex">
-<link rel="manifest" href="manifest-mac.json" crossorigin="use-credentials">
+<link rel="manifest" href="manifest-mac.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
 <style>
@@ -274,9 +274,9 @@ details.imas[open] summary::after{content:''}
 <div id="lay">
   <aside id="side"></aside>
   <section id="main">
-    <div id="top"><h1 id="ttl">Inicio</h1><div id="acts"></div><button class="rb ojo" id="bOjo" aria-label="Ocultar montos" onclick="ojo()"></button><button class="rb" id="bAct" title="Actualizar (⌘R)" onclick="go(S.tab,true)">&#8635;</button></div>
+    <div id="top"><h1 id="ttl">Inicio</h1><div id="acts"></div><button class="rb ojo" id="bOjo" aria-label="Ocultar montos" onclick="ojo()"></button><button class="rb" title="Actualizar (⌘R)" onclick="go(S.tab,true)">&#8635;</button></div>
     <div id="est" class="est"></div>
-    <button id="vnueva" class="vnueva" onclick="actualizarApp()">Hay una versión nueva de la app · <b>Actualizar</b></button><button id="vsesion" class="vnueva" onclick="volverAEntrar()">Se venció tu acceso a la app · <b>Volver a entrar</b></button>
+    <button id="vnueva" class="vnueva" onclick="actualizarApp()">Hay una versión nueva de la app · <b>Actualizar</b></button>
     <main id="view"></main>
   </section>
 </div>
@@ -425,8 +425,6 @@ async function precargar(){
       if(k in DATOS.d&&!DATOS.sucio[k]&&(DATOS.v[k]===DATOS.ver||Date.now()-(DATOS.pt[k]||0)<12*3600e3))continue;
       if(refrescando[k])continue;
       const ver=DATOS.ver,t0=Date.now();
-      await new Promise(r=>setTimeout(r,document.visibilityState==='visible'?600:3000)); // de a poco: que la app siga respondiendo
-      if(refrescando[k])continue;
       try{refrescando[k]=1;const d=await BAJAR(fn,{mes:mes});if(!((DATOS.pt[k]||0)>t0)){guardarD(k,d,ver,t0);guardarDatos()}}
       catch(e){if(e&&e.red)break}
       finally{delete refrescando[k]}
@@ -444,19 +442,6 @@ function versionNueva(){
     const b=$('#vnueva');if(b)b.classList.add('on');
   }).catch(()=>{});
 }
-/* Acceso privado (Cloudflare Access): si sw.js vio que venció la sesión, deja la marca "__sesion_vencida".
-   La app sigue andando desde la copia guardada; "Volver a entrar" abre la página sin pasar por la copia
-   (con ?entrar) para que aparezca el login de Cloudflare y, al volver, se baje la versión al día. */
-function sesionVencida(){
-  if(!window.caches)return;
-  if(/[?&]entrar\b/.test(location.search)){
-    try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
-    caches.keys().then(ks=>ks.forEach(n=>caches.open(n).then(c=>c.delete('__sesion_vencida')))).catch(()=>{});
-    return;
-  }
-  caches.match('__sesion_vencida').then(r=>{const b=$('#vsesion');if(b)b.classList.toggle('on',!!r)}).catch(()=>{});
-}
-function volverAEntrar(){location.href=location.pathname+'?entrar=1'}
 function actualizarApp(){caches.keys().then(ks=>Promise.all(ks.map(n=>caches.open(n).then(c=>c.delete('__version_nueva'))))).finally(()=>location.reload())}
 const nuevoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 const ESCRIBE={edSalarioPct:1,edSalarioConfirmar:1,edMovGuardar:1,edMovBorrar:1,edVencPagado:1,edVencProximo:1,edVencGuardar:1,edVencNuevo:1,edVencBorrar:1,edTarjetaGuardar:1,edActivoGuardar:1,analisisIA:1};
@@ -600,7 +585,7 @@ function redibujar(){
 }
 let sinRed=false;
 function estado(e){
-  const b=$('#bAct');if(b)b.classList.toggle('gira',e==='cargando');
+  const b=document.querySelector('.rb');if(b)b.classList.toggle('gira',e==='cargando');
   if(e==='sinred')sinRed=true;else if(e==='ok')sinRed=false;
   estadoCola();
 }
@@ -628,7 +613,7 @@ const SIDE=[[['inicio','Inicio'],['movs','Movimientos',1],['venc','Vencimientos'
 function nav(){
   $('#side').innerHTML='<div class="brand"><img src="icon-180.png" alt="">Billetera</div>'+SIDE.map(g=>g.map(t=>`<button class="${S.tab===t[0]?'on':''}" onclick="${t[0]==='movs'?'S.cat=\'\';S.volver=\'\';':''}go('${t[0]}')">${t[1]}${t[2]?'<span class="ed">editable</span>':''}</button>`).join('')).join('<hr>');
 }
-function config(){GO++;
+function config(){
   S.tab='config';nav();$('#ttl').textContent='Configuración';$('#acts').innerHTML='';$('#view').className='';
   $('#view').innerHTML=`<div class="card"><h2>Conexión</h2><p class="sub" style="margin-bottom:14px">Pegá la URL de la implementación de Apps Script (la misma del iPhone, termina en /exec) y la <b>clave de edición</b> que generó App_crearClaveEdicion. La clave del iPhone acá no sirve. Quedan guardadas cifradas, solo en esta Mac.</p>
   <div class="fg"><label class="s2">URL<input id="cu" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(CFG.get('url'))}" autocomplete="off" spellcheck="false"></label>
@@ -841,14 +826,11 @@ function vSalario(d){
 
 
 /* ---------- Navegación ---------- */
-// Navegación: si el usuario ya tocó otra pestaña, una carga vieja que termina tarde no pisa la pantalla nueva
-let GO=0;const VIEJA={viejo:1};
-function vistaDe(g){const el=$('#view');return{get innerHTML(){return el.innerHTML},set innerHTML(h){if(g!==GO)throw VIEJA;el.innerHTML=h},get className(){return el.className},set className(c){if(g!==GO)throw VIEJA;el.className=c}}}
 async function go(tab,fresh,quieto){
   if(tab==='config')return config();
   S.tab=tab;nav();if(!quieto)window.scrollTo(0,0);
   if(fresh)setTimeout(()=>sincronizar(),50);
-  const g=++GO,v=vistaDe(g);v.className=['ia','movs','venc','tarj','inicio','activos','super','cuotas','prest','anual','consumos','ipc','salario'].includes(tab)?'wide':'';$('#acts').innerHTML='';
+  const v=$('#view');v.className=['ia','movs','venc','tarj','inicio','activos','super','cuotas','prest','anual','consumos','ipc','salario'].includes(tab)?'wide':'';$('#acts').innerHTML='';
   const T={inicio:['Inicio','App_inicio',vInicioMac],cuotas:['Cuotas','App_cuotas',vCuotas],prest:['Crédito','App_prestamo',vPrestMac],
     activos:['Activos','App_activos',vActivos],ipc:['Inflación','App_ipc',vIpcMac],super:['Mercadería','App_super',vSuper],
     anual:['Resumen Anual','App_resumenAnual',vAnual],consumos:['Gastos por Categoría','App_resumenAnual',vConsumos],salario:['Salario','App_salario',vSalario]};
@@ -921,7 +903,7 @@ async function go(tab,fresh,quieto){
       const d=await run(P[1],!!fresh);if(S.tab!==tab)return;
       v.innerHTML=P[2](d);
     }
-  }catch(e){if(e===VIEJA||g!==GO)return;if(!quieto)falla(e)}
+  }catch(e){if(!quieto)falla(e)}
 }
 
 /* ---------- Inicio para pantalla grande ---------- */
@@ -1885,8 +1867,8 @@ document.addEventListener('keydown',e=>{
 nav();estadoCola();
 if(CFG.get('url')&&CFG.get('key')){go('inicio');sincronizar();if(!navigator.onLine)estado('sinred')}else config();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-sesionVencida();setTimeout(versionNueva,3000);setTimeout(versionNueva,15000);setTimeout(sesionVencida,15000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){setTimeout(versionNueva,3000);setTimeout(sesionVencida,3000)}});
+setTimeout(versionNueva,3000);setTimeout(versionNueva,15000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(versionNueva,3000)});
 </script>
 <script>Candado.iniciar({app:'billeteramac',prefijo:'billeteramac_',minutos:30,nombre:'Mac'});</script>
 </body>
