@@ -20,8 +20,7 @@
   const ITER = 600000;
   const enc = new TextEncoder(), dec = new TextDecoder();
   const b64 = buf => { const a = new Uint8Array(buf); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
-  const unb64 = s => { const t = atob(s), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a; };
-  const bytes = x => typeof x === 'string' ? unb64(x) : new Uint8Array(x); // lo viejo está en base64; lo nuevo, binario
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const azar = n => crypto.getRandomValues(new Uint8Array(n));
 
   let O = null;          // opciones
@@ -31,51 +30,22 @@
   let sucio = false, guardT = 0, oculto = 0, corriendo = false;
 
   /* ---------- IndexedDB (un almacén chico: clave -> valor) ---------- */
-  // Una sola conexión. Safari (iPhone) a veces no responde la primera vez que se abre la base
-  // en un sitio nuevo: si en 2,5 s no contesta, se reintenta (hasta 4 veces) en vez de quedar colgado.
-  let DB = null;
-  function abrirDb() {
+  function idb() {
     return new Promise((ok, mal) => {
-      let listo = false;
       const r = indexedDB.open('billetera-candado', 1);
-      const t = setTimeout(() => { if (!listo) { listo = true; mal(new Error('timeout')); } }, 2500);
       r.onupgradeneeded = () => r.result.createObjectStore('kv');
-      r.onsuccess = () => {
-        const db = r.result;
-        if (listo) { try { db.close(); } catch (e) {} return; }
-        listo = true; clearTimeout(t);
-        db.onversionchange = () => { try { db.close(); } catch (e) {} DB = null; };
-        db.onclose = () => { DB = null; };
-        ok(db);
-      };
-      r.onerror = () => { if (!listo) { listo = true; clearTimeout(t); mal(r.error); } };
-      r.onblocked = () => {};
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => mal(r.error);
     });
   }
-  async function idb() {
-    if (DB) return DB;
-    let err;
-    for (let i = 0; i < 4; i++) {
-      try { DB = await abrirDb(); return DB; }
-      catch (e) { err = e; try { if (indexedDB.databases) await indexedDB.databases(); } catch (x) {} await new Promise(r => setTimeout(r, 300)); }
-    }
-    throw new Error('El iPhone no deja guardar datos en este momento. Cerrá Safari del todo y volvé a abrir la app (si estás en una pestaña privada, usá una normal).');
-  }
-  // Si la conexión guardada se cerró (Safari la corta al pasar a segundo plano), se abre otra y se reintenta.
-  async function conDb(fn) { try { return await fn(await idb()); } catch (e) { if (e && e.name === 'InvalidStateError') { DB = null; return fn(await idb()); } throw e; } }
-  function leer(k) { return conDb(db => new Promise((ok, mal) => { const t = db.transaction('kv').objectStore('kv').get(k); t.onsuccess = () => ok(t.result); t.onerror = () => mal(t.error); })); }
-  function escribir(k, v) { return conDb(db => new Promise((ok, mal) => { const tx = db.transaction('kv', 'readwrite'); v === undefined ? tx.objectStore('kv').delete(k) : tx.objectStore('kv').put(v, k); tx.oncomplete = () => ok(); tx.onerror = () => mal(tx.error); tx.onabort = () => mal(tx.error || new Error('abort')); })); }
-  const kCfg = () => 'cfg_' + O.app, kDat = () => 'datos_' + O.app, kGrande = () => 'datosg_' + O.app;
-  // Lo pesado (la copia de las pantallas, "<prefijo>datos") va aparte: si tarda o falla, la app abre igual
-  // (con la URL y la clave) y lo vuelve a bajar de la planilla.
-  const esGrande = k => /_datos$/.test(k);
+  async function leer(k) { const db = await idb(); return new Promise((ok, mal) => { const t = db.transaction('kv').objectStore('kv').get(k); t.onsuccess = () => ok(t.result); t.onerror = () => mal(t.error); }); }
+  async function escribir(k, v) { const db = await idb(); return new Promise((ok, mal) => { const tx = db.transaction('kv', 'readwrite'); v === undefined ? tx.objectStore('kv').delete(k) : tx.objectStore('kv').put(v, k); tx.oncomplete = () => ok(); tx.onerror = () => mal(tx.error); }); }
+  const kCfg = () => 'cfg_' + O.app, kDat = () => 'datos_' + O.app;
 
   /* ---------- Cifrado ---------- */
   async function aesDe(raw) { return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']); }
   async function cifrar(key, bytes) { const iv = azar(12); const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes); return { iv: b64(iv), ct: b64(ct) }; }
-  async function descifrar(key, o) { return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(o.iv) }, key, bytes(o.ct))); }
-  async function cifrarBin(key, data) { const iv = azar(12); const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data); return { iv: b64(iv), ct }; }
-  const conTope = (p, ms) => Promise.race([p, new Promise((_, mal) => setTimeout(() => mal(new Error('tope')), ms))]);
+  async function descifrar(key, o) { return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv) }, key, unb64(o.ct))); }
   async function llavePin(pin, salt) {
     const base = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(salt), iterations: CFG.iter || ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
@@ -84,30 +54,17 @@
   /* ---------- Almacén que usa la app (sincrónico, en memoria; se guarda cifrado) ---------- */
   window.ALM = {
     getItem(k) { return Object.prototype.hasOwnProperty.call(MAPA, k) ? MAPA[k] : null; },
-    setItem(k, v) { MAPA[k] = String(v); programar(k); },
-    removeItem(k) { delete MAPA[k]; programar(k); }
+    setItem(k, v) { MAPA[k] = String(v); programar(); },
+    removeItem(k) { delete MAPA[k]; programar(); }
   };
-  let grandeSucio = false;
-  let sucioDesde = 0;
-  function programar(k) {
-    if (!sucio) sucioDesde = Date.now();
-    sucio = true; if (k === undefined || esGrande(k)) grandeSucio = true;
-    clearTimeout(guardT);
-    // Se junta lo que llega seguido, pero nunca se posterga más de 5 s
-    guardT = setTimeout(guardar, Math.max(0, Math.min(grandeSucio ? 1500 : 400, sucioDesde + 5000 - Date.now())));
-  }
+  function programar() { sucio = true; clearTimeout(guardT); guardT = setTimeout(guardar, 400); }
   async function guardar() {
     clearTimeout(guardT);
     if (!sucio || !LLAVE) return;
-    const g = grandeSucio; sucio = false; grandeSucio = false;
-    const chico = {}, grande = {};
-    Object.keys(MAPA).forEach(k => { (esGrande(k) ? grande : chico)[k] = MAPA[k]; });
-    try {
-      await escribir(kDat(), await cifrarBin(LLAVE, enc.encode(JSON.stringify(chico))));
-      if (g) await escribir(kGrande(), await cifrarBin(LLAVE, enc.encode(JSON.stringify(grande))));
-    } catch (e) { sucio = true; grandeSucio = grandeSucio || g; }
+    sucio = false;
+    try { await escribir(kDat(), await cifrar(LLAVE, enc.encode(JSON.stringify(MAPA)))); }
+    catch (e) { sucio = true; }
   }
-
 
   /* ---------- Pantalla del candado ---------- */
   const CSS = `#cand{position:fixed;inset:0;z-index:50;background:#12161a;color:#eef3f5;display:flex;align-items:center;justify-content:center;font:16px/1.35 ui-rounded,-apple-system,"SF Pro Rounded","Segoe UI",sans-serif;padding:calc(env(safe-area-inset-top,0px) + 20px) 20px calc(env(safe-area-inset-bottom,0px) + 20px)}
@@ -163,9 +120,7 @@
         pin += k; pts();
         if (pin.length === 6) {
           ocupado = true; msg('Un momento…');
-          let r; try {
-            r = await Promise.race([alListo(pin), new Promise(res => setTimeout(() => res('Tardó demasiado. Cerrá Safari del todo y volvé a abrir la app.'), 25000))]);
-          } catch (e) { r = e.message || String(e); }
+          let r; try { r = await alListo(pin); } catch (e) { r = e.message || String(e); }
           ocupado = false;
           if (r !== true) { pin = ''; pts(); msg(r || 'PIN incorrecto', true); el.classList.remove('sacude'); void el.offsetWidth; el.classList.add('sacude'); }
         }
@@ -229,17 +184,8 @@
   /* ---------- Abrir / crear ---------- */
   async function abrirCon(raw) {
     LLAVE = await crypto.subtle.importKey('raw', raw, 'AES-GCM', true, ['encrypt', 'decrypt']);
-    // Lo chico (URL, clave, ajustes) es imprescindible; lo grande es una copia que se puede volver a bajar.
-    let d = null;
-    try { d = await conTope(leer(kDat()), 15000); } catch (e) { d = null; }
-    try { MAPA = d ? JSON.parse(dec.decode(await descifrar(LLAVE, d))) : {}; } catch (e) { MAPA = {}; }
-    const viejo = Object.keys(MAPA).some(esGrande); // formato anterior: todo junto
-    if (!viejo) {
-      try {
-        const g = await conTope(leer(kGrande()), 8000);
-        if (g) Object.assign(MAPA, JSON.parse(dec.decode(await conTope(descifrar(LLAVE, g), 8000))));
-      } catch (e) { /* sin copia: la app la vuelve a bajar */ }
-    } else { sucio = true; grandeSucio = true; setTimeout(guardar, 3000); } // pasar al formato nuevo
+    const d = await leer(kDat());
+    MAPA = d ? JSON.parse(dec.decode(await descifrar(LLAVE, d))) : {};
     if (CFG.fallos || CFG.espera) { CFG.fallos = 0; CFG.espera = 0; await escribir(kCfg(), CFG); }
     arrancar();
   }
@@ -261,7 +207,7 @@
     }
   }
   async function borrarTodo() {
-    await escribir(kCfg()); await escribir(kDat()); await escribir(kGrande());
+    await escribir(kCfg()); await escribir(kDat());
     try { Object.keys(localStorage).forEach(k => { if (k.indexOf(O.prefijo) === 0) localStorage.removeItem(k); }); } catch (e) {}
     LLAVE = null; MAPA = {}; CFG = null;
   }

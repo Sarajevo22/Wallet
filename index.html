@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Billetera">
 <meta name="theme-color" content="#12161a">
 <meta name="robots" content="noindex">
-<link rel="manifest" href="manifest.json" crossorigin="use-credentials">
+<link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
 <style>
@@ -232,7 +232,7 @@ body.fijo{overflow:hidden}
 </head>
 <body>
 <div id="app">
-  <header><h1 id="ttl">Inicio</h1><div class="hb"><button class="rb ia" id="bIA" aria-label="Preguntale a tu billetera" onclick="asisAbrir()" style="display:none"></button><button class="rb mas" id="bNuevo" aria-label="Nuevo movimiento" onclick="formMov(0)" style="display:none">+</button><button class="rb ojo" id="bOjo" aria-label="Ocultar montos" onclick="ojo()"></button><button class="rb" id="bAct" aria-label="Actualizar" onclick="go(S.tab,true)">&#8635;</button></div></header><div id="est" class="est"></div><button id="vnueva" class="vnueva" onclick="actualizarApp()">Hay una versión nueva de la app · <b>Actualizar</b></button><button id="vsesion" class="vnueva" onclick="volverAEntrar()">Se venció tu acceso a la app · <b>Volver a entrar</b></button>
+  <header><h1 id="ttl">Inicio</h1><div class="hb"><button class="rb ia" id="bIA" aria-label="Preguntale a tu billetera" onclick="asisAbrir()" style="display:none"></button><button class="rb mas" id="bNuevo" aria-label="Nuevo movimiento" onclick="formMov(0)" style="display:none">+</button><button class="rb ojo" id="bOjo" aria-label="Ocultar montos" onclick="ojo()"></button><button class="rb" aria-label="Actualizar" onclick="go(S.tab,true)">&#8635;</button></div></header><div id="est" class="est"></div><button id="vnueva" class="vnueva" onclick="actualizarApp()">Hay una versión nueva de la app · <b>Actualizar</b></button>
   <main id="view"></main>
 </div>
 <nav id="nav"></nav>
@@ -395,8 +395,6 @@ async function precargar(){
       if(k in DATOS.d&&!DATOS.sucio[k]&&(DATOS.v[k]===DATOS.ver||Date.now()-(DATOS.pt[k]||0)<12*3600e3))continue;
       if(refrescando[k])continue;
       const ver=DATOS.ver,t0=Date.now();
-      await new Promise(r=>setTimeout(r,document.visibilityState==='visible'?600:3000)); // de a poco: que la app siga respondiendo
-      if(refrescando[k])continue;
       try{refrescando[k]=1;const d=await BAJAR(fn,{mes:mes});if(!((DATOS.pt[k]||0)>t0)){guardarD(k,d,ver,t0);guardarDatos()}}
       catch(e){if(e&&e.red)break}
       finally{delete refrescando[k]}
@@ -414,19 +412,6 @@ function versionNueva(){
     const b=$('#vnueva');if(b)b.classList.add('on');
   }).catch(()=>{});
 }
-/* Acceso privado (Cloudflare Access): si sw.js vio que venció la sesión, deja la marca "__sesion_vencida".
-   La app sigue andando desde la copia guardada; "Volver a entrar" abre la página sin pasar por la copia
-   (con ?entrar) para que aparezca el login de Cloudflare y, al volver, se baje la versión al día. */
-function sesionVencida(){
-  if(!window.caches)return;
-  if(/[?&]entrar\b/.test(location.search)){
-    try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
-    caches.keys().then(ks=>ks.forEach(n=>caches.open(n).then(c=>c.delete('__sesion_vencida')))).catch(()=>{});
-    return;
-  }
-  caches.match('__sesion_vencida').then(r=>{const b=$('#vsesion');if(b)b.classList.toggle('on',!!r)}).catch(()=>{});
-}
-function volverAEntrar(){location.href=location.pathname+'?entrar=1'}
 function actualizarApp(){caches.keys().then(ks=>Promise.all(ks.map(n=>caches.open(n).then(c=>c.delete('__version_nueva'))))).finally(()=>location.reload())}
 async function pedir(params){
   const url=CFG.get('url'),key=CFG.get('key');
@@ -498,7 +483,7 @@ function redibujar(){
 // Estado: girando mientras actualiza, aviso si no hay red con la hora de los datos
 let sinRed=false;
 function estado(e){
-  const b=$('#bAct');if(b)b.classList.toggle('gira',e==='cargando');
+  const b=document.querySelector('.rb:not(.mas)');if(b)b.classList.toggle('gira',e==='cargando');
   if(e==='sinred')sinRed=true;else if(e==='ok')sinRed=false;
   estadoCola();
 }
@@ -515,7 +500,7 @@ function estadoCola(){
 window.addEventListener('online',()=>{sinRed=false;estadoCola();sincronizar()});
 window.addEventListener('offline',()=>estado('sinred'));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-ultSync>60000)sincronizar()});
-function config(){GO++;
+function config(){
   S.tab='config';nav();$('#ttl').textContent='Configuración';
   $('#view').innerHTML=`<div class="card"><h2>Conexión</h2><p class="sub" style="margin-bottom:12px">Pegá la URL de la implementación de Apps Script (termina en /exec) y la <b>clave del iPhone</b> que generó App_crearClaveIphone (empieza con “ip”). Quedan guardadas cifradas, solo en este iPhone.</p><input id="cu" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(CFG.get('url'))}" autocapitalize="off" autocorrect="off" style="background:#12161a"><input id="ck" type="password" placeholder="Clave del iPhone" value="${esc(CFG.get('key'))}" autocapitalize="off" autocorrect="off" style="margin-top:6px;background:#12161a"><button class="chip on" style="width:100%;margin-top:10px" onclick="CFG.set('url',$('#cu').value.trim());CFG.set('key',$('#ck').value.trim());S.L=null;DATOS.ver='';go('inicio',true)">Guardar y abrir</button></div><div class="card" id="seg"></div>`;
   cardSeguridad();
@@ -575,12 +560,9 @@ function fase(nombre,n){
 const cargando='<div class="empty">Cargando…</div>';
 function falla(e){$('#view').innerHTML=`<div class="empty"><b>No se pudo cargar</b>${esc(e&&e.message||e)}<br><br><button class="chip on" onclick="go(S.tab,true)">Reintentar</button></div>`}
 
-// Navegación: si el usuario ya tocó otra pestaña, una carga vieja que termina tarde no pisa la pantalla nueva
-let GO=0;const VIEJA={viejo:1};
-function vistaDe(g){const el=$('#view');return{get innerHTML(){return el.innerHTML},set innerHTML(h){if(g!==GO)throw VIEJA;el.innerHTML=h},get className(){return el.className},set className(c){if(g!==GO)throw VIEJA;el.className=c}}}
 async function go(tab,fresh,quieto){
   S.tab=tab;nav();if(!quieto)window.scrollTo(0,0);
-  const g=++GO,v=vistaDe(g);
+  const v=$('#view');
   if(fresh)setTimeout(()=>sincronizar(),50);
   try{
     if(tab==='inicio'){
@@ -637,7 +619,7 @@ async function go(tab,fresh,quieto){
       if(tab==='ipc'||tab==='salario'){const r=await Promise.all([run('App_ipc',!!fresh).catch(e=>{if(tab==='ipc')throw e;return null}),run('App_salario',!!fresh).catch(e=>{if(tab==='salario')throw e;return null})]);if(S.tab!==tab)return;S.ipcD=r[0];S.salD=r[1];v.innerHTML=tab==='ipc'?vIpc(r[0]):vSalario(r[1]);return}
       v.innerHTML=P[2](await run(P[1],!!fresh));
     }
-  }catch(e){if(e===VIEJA||g!==GO)return;if(!quieto)falla(e)}
+  }catch(e){if(!quieto)falla(e)}
 }
 
 function vInicio(d){
@@ -1817,8 +1799,8 @@ if(ED()&&COLA.ops.length&&navigator.onLine)setTimeout(vaciarCola,1500);
 if(CFG.get('url')&&CFG.get('key')){go('inicio');sincronizar();if(!navigator.onLine)estado('sinred')}else config();
 // La app queda guardada en el iPhone para abrir sin conexión (sw.js)
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-sesionVencida();setTimeout(versionNueva,3000);setTimeout(versionNueva,15000);setTimeout(sesionVencida,15000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){setTimeout(versionNueva,3000);setTimeout(sesionVencida,3000)}});
+setTimeout(versionNueva,3000);setTimeout(versionNueva,15000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(versionNueva,3000)});
 
 </script>
 <script>Candado.iniciar({app:'billetera',prefijo:'billetera_',minutos:3,nombre:'iPhone'});</script>
