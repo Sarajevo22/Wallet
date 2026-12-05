@@ -68,16 +68,16 @@ input{width:100%;margin-bottom:6px}
 input::placeholder{color:var(--mu)}
 .empty{text-align:center;color:var(--mu);padding:40px 10px}
 .empty b{display:block;color:var(--tx);margin-bottom:4px}
-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:calc(100% - 24px);max-width:496px;display:flex;gap:2px;padding:6px;border-radius:32px;background:rgba(36,45,51,.92);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--line)}
-nav button{flex:1;border:0;background:none;color:var(--tx);border-radius:26px;padding:8px 0 7px;font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:calc(100% - 24px);max-width:496px;padding:6px;border-radius:32px;background:rgba(36,45,51,.92);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--line)}
+/* Barra desplazable: todas las pestañas en fila, se arrastra con el dedo; el borde se esfuma donde hay más */
+nav .in{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border-radius:26px}
+nav .in::-webkit-scrollbar{display:none}
+nav .in.fd{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+nav .in.fi{-webkit-mask-image:linear-gradient(90deg,transparent,#000 15%);mask-image:linear-gradient(90deg,transparent,#000 15%)}
+nav .in.fi.fd{-webkit-mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent);mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent)}
+nav button{flex:none;min-width:66px;border:0;background:none;color:var(--tx);border-radius:26px;padding:8px 10px 7px;font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;white-space:nowrap}
 nav button.on{background:#0d1114;font-weight:600}
 nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;z-index:5}
-#sheet.on{display:flex}
-#sheet .p{width:100%;max-width:520px;margin:0 auto;background:#1d252b;border-radius:28px 28px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 22px)}
-#sheet .p h2{font-size:15px;color:var(--mu);margin:0 4px 8px}
-#sheet .p button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--tx);font:inherit;padding:14px 4px;border-top:1px solid var(--line)}
-#sheet .p h2+button{border-top:0}
 .seg{display:flex;gap:4px;background:var(--card);border-radius:999px;padding:4px;margin-bottom:16px}
 .seg button{flex:1;border:0;background:none;color:var(--mu);font:inherit;font-size:15px;border-radius:999px;padding:8px 0}
 .seg button.on{background:#e9eef1;color:#12161a;font-weight:600}
@@ -234,7 +234,6 @@ body.fijo{overflow:hidden}
   <main id="view"></main>
 </div>
 <nav id="nav"></nav>
-<div id="sheet" onclick="if(event.target===this)menu(false)"><div class="p" id="menu"></div></div>
 <div id="modal" onclick="if(event.target===this)cerrar()"><div class="p" id="mp"></div></div>
 <div id="toast"></div>
 <div id="asis" onclick="if(event.target===this)asisCerrar()"><div class="isla" id="isla"></div></div>
@@ -500,7 +499,7 @@ window.addEventListener('online',()=>{sinRed=false;estadoCola();sincronizar()});
 window.addEventListener('offline',()=>estado('sinred'));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-ultSync>60000)sincronizar()});
 function config(){
-  S.tab='x';nav();$('#ttl').textContent='Configuración';
+  S.tab='config';nav();$('#ttl').textContent='Configuración';
   $('#view').innerHTML=`<div class="card"><h2>Conexión</h2><p class="sub" style="margin-bottom:12px">Pegá la URL de la implementación de Apps Script (termina en /exec) y la <b>clave del iPhone</b> que generó App_crearClaveIphone (empieza con “ip”). Quedan guardadas cifradas, solo en este iPhone.</p><input id="cu" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(CFG.get('url'))}" autocapitalize="off" autocorrect="off" style="background:#12161a"><input id="ck" type="password" placeholder="Clave del iPhone" value="${esc(CFG.get('key'))}" autocapitalize="off" autocorrect="off" style="margin-top:6px;background:#12161a"><button class="chip on" style="width:100%;margin-top:10px" onclick="CFG.set('url',$('#cu').value.trim());CFG.set('key',$('#ck').value.trim());S.L=null;DATOS.ver='';go('inicio',true)">Guardar y abrir</button></div><div class="card" id="seg"></div>`;
   cardSeguridad();
 }
@@ -517,10 +516,18 @@ const IC={
  movs:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
  venc:'<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/>',
  activos:'<path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/>',
- mas:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.2"/>'};
-const TABS=[['inicio','Inicio'],['movs','Movimientos'],['venc','Vencimientos'],['activos','Activos'],['mas','Más']];
-// [texto, pestaña] o [texto, número de fase si todavía no existe]
-const MENU=[['Análisis con IA','ia'],['Tarjetas','tarj'],['Cuotas','cuotas'],['Crédito','prest'],['Mercadería','super'],['Resumen Anual','anual'],['Gastos por Categoría','consumos'],['Salario','salario'],['Inflación','ipc'],['Configuración','config']];
+ tarj:'<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/>',
+ cuotas:'<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 4"/>',
+ prest:'<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+ consumos:'<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
+ super:'<path d="M3 4h2l2.5 11h11L21 7H6.5"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/>',
+ anual:'<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M7 9h10M7 13h10M7 17h6"/>',
+ salario:'<rect x="2" y="6" width="20" height="13" rx="3"/><circle cx="12" cy="12.5" r="2.6"/>',
+ ipc:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+ ia:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
+ config:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'};
+// Mismo orden que la barra lateral de la Mac
+const TABS=[['inicio','Inicio'],['movs','Movimientos'],['venc','Vencimientos'],['tarj','Tarjetas'],['cuotas','Cuotas'],['prest','Crédito'],['consumos','Gastos'],['super','Mercadería'],['anual','Resumen'],['activos','Activos'],['salario','Salario'],['ipc','Inflación'],['ia','Análisis IA'],['config','Ajustes']];
 const S={tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,venc:null,cmes:'',cat:'',volver:'',cuo:null,dia:'',smk:'',ssub:'',gvista:'mes',ganio:'',gcat:'',svista:'mes',sanio:'',sprod:15,sup:null,smes:null,an:null,ames:'',sal:null,sali:-1,cq:null,cpm:null,cuom:'',cvista:'vig',cfin:null,ia:{},iames:'',iavista:'mov',iagen:false,iaerr:'',ult:{},L:null,edit:null,ven:null,tj:null,act:null,verPag:false};
 // Días hasta una fecha en palabras
 const enDias=n=>n===0?'Hoy':n===1?'Mañana':n===-1?'Ayer':n<0?`Hace ${-n} días`:`En ${n} días`;
@@ -532,12 +539,18 @@ const mesCorto=k=>{const p=k.split('-');return new Date(p[0],p[1]-1,1).toLocaleD
 function nav(){
   const bn=$('#bNuevo');if(bn)bn.style.display=ED()&&!['x','config'].includes(S.tab)?'':'none';
   const bi=$('#bIA');if(bi){bi.style.display=ED()&&S.tab==='inicio'?'':'none';if(!bi.innerHTML)bi.innerHTML=ICO_IA}
-  $('#nav').innerHTML=TABS.map(t=>`<button class="${S.tab===t[0]||(t[0]==='venc'&&S.tab==='tarj')||(t[0]==='activos'&&S.tab==='ipc')?'on':''}" onclick="${t[0]==='mas'?'menu(true)':t[0]==='movs'?'verMovs()':`go('${t[0]}')`}"><svg viewBox="0 0 24 24">${IC[t[0]]}</svg>${t[1]}</button>`).join('');
+  const n=$('#nav');
+  if(!n.firstChild){
+    n.innerHTML='<div class="in">'+TABS.map(t=>`<button data-t="${t[0]}" onclick="${t[0]==='movs'?'verMovs()':t[0]==='config'?'config()':`go('${t[0]}')`}"><svg viewBox="0 0 24 24">${IC[t[0]]}</svg>${t[1]}</button>`).join('')+'</div>';
+    n.firstChild.addEventListener('scroll',navBordes,{passive:true});addEventListener('resize',navBordes);
+  }
+  let act=null;n.querySelectorAll('button').forEach(b=>{const on=b.dataset.t===S.tab;b.classList.toggle('on',on);if(on)act=b});
+  // La pestaña activa se centra sola (solo cuando cambia, para no mover la barra mientras la arrastrás)
+  if(act&&S.navT!==S.tab){const i=n.firstChild,x=act.offsetLeft-(i.clientWidth-act.offsetWidth)/2;i.scrollTo({left:Math.max(0,x),behavior:S.navT?'smooth':'auto'})}
+  S.navT=S.tab;navBordes();
 }
-function menu(on){
-  $('#menu').innerHTML='<h2>Más pestañas</h2>'+MENU.map(m=>`<button onclick="menu(false);${typeof m[1]==='string'?`go('${m[1]}')`:`fase('${m[0]}',${m[1]})`}">${m[0]}</button>`).join('');
-  $('#sheet').classList.toggle('on',on);
-}
+// Esfuma el borde izquierdo/derecho de la barra cuando hay más pestañas de ese lado
+function navBordes(){const i=$('#nav .in');if(!i)return;i.classList.toggle('fi',i.scrollLeft>4);i.classList.toggle('fd',i.scrollLeft+i.clientWidth<i.scrollWidth-4)}
 function fase(nombre,n){
   S.tab='x';nav();$('#ttl').textContent=nombre;
   $('#view').innerHTML=`<div class="empty"><b>${esc(nombre)}</b>Esta pantalla llega en la Fase ${n}.</div>`;
