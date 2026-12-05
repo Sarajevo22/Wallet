@@ -21,6 +21,7 @@
   const enc = new TextEncoder(), dec = new TextDecoder();
   const b64 = buf => { const a = new Uint8Array(buf); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
   const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const bytes = x => typeof x === 'string' ? unb64(x) : new Uint8Array(x); // compatibilidad: una versión de prueba guardó en binario
   const azar = n => crypto.getRandomValues(new Uint8Array(n));
 
   let O = null;          // opciones
@@ -45,7 +46,7 @@
   /* ---------- Cifrado ---------- */
   async function aesDe(raw) { return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']); }
   async function cifrar(key, bytes) { const iv = azar(12); const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes); return { iv: b64(iv), ct: b64(ct) }; }
-  async function descifrar(key, o) { return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv) }, key, unb64(o.ct))); }
+  async function descifrar(key, o) { return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(o.iv) }, key, bytes(o.ct))); }
   async function llavePin(pin, salt) {
     const base = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(salt), iterations: CFG.iter || ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
@@ -186,6 +187,10 @@
     LLAVE = await crypto.subtle.importKey('raw', raw, 'AES-GCM', true, ['encrypt', 'decrypt']);
     const d = await leer(kDat());
     MAPA = d ? JSON.parse(dec.decode(await descifrar(LLAVE, d))) : {};
+    // Compatibilidad: la versión de prueba del 05/12 guardaba en binario y separaba los datos grandes.
+    // Lo grande es una copia que la app vuelve a bajar: se descarta y se vuelve al formato de siempre.
+    try { if (d && typeof d.ct !== 'string') sucio = true; if (await leer('datosg_' + O.app)) { await escribir('datosg_' + O.app); sucio = true; } } catch (e) {}
+    if (sucio) setTimeout(guardar, 3000);
     if (CFG.fallos || CFG.espera) { CFG.fallos = 0; CFG.espera = 0; await escribir(kCfg(), CFG); }
     arrancar();
   }
@@ -207,7 +212,7 @@
     }
   }
   async function borrarTodo() {
-    await escribir(kCfg()); await escribir(kDat());
+    await escribir(kCfg()); await escribir(kDat()); await escribir('datosg_' + O.app).catch(() => {});
     try { Object.keys(localStorage).forEach(k => { if (k.indexOf(O.prefijo) === 0) localStorage.removeItem(k); }); } catch (e) {}
     LLAVE = null; MAPA = {}; CFG = null;
   }
