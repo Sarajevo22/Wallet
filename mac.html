@@ -100,7 +100,7 @@ button{cursor:pointer}
 #side{position:sticky;top:0;height:100vh;overflow:auto;padding:22px 12px;border-right:1px solid var(--line);background:#0f1316}
 #side .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;margin:0 10px 18px}
 #side .brand img{width:30px;height:30px;border-radius:8px}
-#side h3{font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.07em;font-weight:600;margin:18px 10px 6px}
+#side hr{border:0;border-top:1px solid var(--line);margin:10px 10px}
 #side button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;color:var(--tx);font:inherit;padding:8px 10px;border-radius:10px}
 #side button:hover{background:#1a2126}
 #side button.on{background:var(--card);font-weight:600}
@@ -221,7 +221,7 @@ details.imas[open] summary::after{content:''}
 @media (max-width:820px){
   #lay{grid-template-columns:1fr}
   #side{position:static;height:auto;display:flex;gap:4px;overflow-x:auto;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line)}
-  #side .brand,#side h3{display:none}
+  #side .brand,#side hr{display:none}
   #side button{width:auto;white-space:nowrap}
   #top,#view{padding-left:16px;padding-right:16px}
   .fg{grid-template-columns:1fr}.fg .s2{grid-column:auto}
@@ -605,11 +605,13 @@ const API={App_inicio:['inicio',['fresh']],App_vencimientos:['vencimientos',['fr
 function run(fn,...a){const m=API[fn],args={};m[1].forEach((p,i)=>{if(a[i])args[p]=a[i]});return post(m[0],args)}
 
 const S={cvista:'vig',cfin:null,ia:{},iames:'',iagen:false,iaerr:'',tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,ven:null,venc:null,cmes:'',L:null,ult:{},cat:'',volver:'',cuo:null};
-const SIDE=[['',[['inicio','Inicio'],['ia','Análisis con IA'],['movs','Movimientos',1],['venc','Vencimientos',1],['tarj','Tarjetas',1]]],
- ['Más',[['cuotas','Cuotas'],['prest','Crédito'],['activos','Activos',1],['ipc','Inflación'],['super','Mercadería'],['anual','Resumen Anual'],['consumos','Gastos por Categoría'],['salario','Salario']]],
- ['',[['config','Configuración']]]];
+// Mismo orden que la barra del iPhone, en grupos separados por una línea fina (sin títulos)
+const SIDE=[[['inicio','Inicio'],['movs','Movimientos',1],['venc','Vencimientos',1],['tarj','Tarjetas',1],['cuotas','Cuotas'],['prest','Crédito']],
+ [['consumos','Gastos por Categoría'],['super','Mercadería'],['anual','Resumen Anual']],
+ [['activos','Activos',1],['salario','Salario'],['ipc','Inflación']],
+ [['ia','Análisis con IA'],['config','Configuración']]];
 function nav(){
-  $('#side').innerHTML='<div class="brand"><img src="icon-180.png" alt="">Billetera</div>'+SIDE.map(g=>(g[0]?`<h3>${g[0]}</h3>`:'<h3></h3>')+g[1].map(t=>`<button class="${S.tab===t[0]?'on':''}" onclick="${t[0]==='movs'?'S.cat=\'\';S.volver=\'\';':''}go('${t[0]}')">${t[1]}${t[2]?'<span class="ed">editable</span>':''}</button>`).join('')).join('');
+  $('#side').innerHTML='<div class="brand"><img src="icon-180.png" alt="">Billetera</div>'+SIDE.map(g=>g.map(t=>`<button class="${S.tab===t[0]?'on':''}" onclick="${t[0]==='movs'?'S.cat=\'\';S.volver=\'\';':''}go('${t[0]}')">${t[1]}${t[2]?'<span class="ed">editable</span>':''}</button>`).join('')).join('<hr>');
 }
 function config(){
   S.tab='config';nav();$('#ttl').textContent='Configuración';$('#acts').innerHTML='';$('#view').className='';
