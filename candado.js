@@ -30,16 +30,40 @@
   let sucio = false, guardT = 0, oculto = 0, corriendo = false;
 
   /* ---------- IndexedDB (un almacén chico: clave -> valor) ---------- */
-  function idb() {
+  // Una sola conexión. Safari (iPhone) a veces no responde la primera vez que se abre la base
+  // en un sitio nuevo: si en 2,5 s no contesta, se reintenta (hasta 4 veces) en vez de quedar colgado.
+  let DB = null;
+  function abrirDb() {
     return new Promise((ok, mal) => {
+      let listo = false;
       const r = indexedDB.open('billetera-candado', 1);
+      const t = setTimeout(() => { if (!listo) { listo = true; mal(new Error('timeout')); } }, 2500);
       r.onupgradeneeded = () => r.result.createObjectStore('kv');
-      r.onsuccess = () => ok(r.result);
-      r.onerror = () => mal(r.error);
+      r.onsuccess = () => {
+        const db = r.result;
+        if (listo) { try { db.close(); } catch (e) {} return; }
+        listo = true; clearTimeout(t);
+        db.onversionchange = () => { try { db.close(); } catch (e) {} DB = null; };
+        db.onclose = () => { DB = null; };
+        ok(db);
+      };
+      r.onerror = () => { if (!listo) { listo = true; clearTimeout(t); mal(r.error); } };
+      r.onblocked = () => {};
     });
   }
-  async function leer(k) { const db = await idb(); return new Promise((ok, mal) => { const t = db.transaction('kv').objectStore('kv').get(k); t.onsuccess = () => ok(t.result); t.onerror = () => mal(t.error); }); }
-  async function escribir(k, v) { const db = await idb(); return new Promise((ok, mal) => { const tx = db.transaction('kv', 'readwrite'); v === undefined ? tx.objectStore('kv').delete(k) : tx.objectStore('kv').put(v, k); tx.oncomplete = () => ok(); tx.onerror = () => mal(tx.error); }); }
+  async function idb() {
+    if (DB) return DB;
+    let err;
+    for (let i = 0; i < 4; i++) {
+      try { DB = await abrirDb(); return DB; }
+      catch (e) { err = e; try { if (indexedDB.databases) await indexedDB.databases(); } catch (x) {} await new Promise(r => setTimeout(r, 300)); }
+    }
+    throw new Error('El iPhone no deja guardar datos en este momento. Cerrá Safari del todo y volvé a abrir la app (si estás en una pestaña privada, usá una normal).');
+  }
+  // Si la conexión guardada se cerró (Safari la corta al pasar a segundo plano), se abre otra y se reintenta.
+  async function conDb(fn) { try { return await fn(await idb()); } catch (e) { if (e && e.name === 'InvalidStateError') { DB = null; return fn(await idb()); } throw e; } }
+  function leer(k) { return conDb(db => new Promise((ok, mal) => { const t = db.transaction('kv').objectStore('kv').get(k); t.onsuccess = () => ok(t.result); t.onerror = () => mal(t.error); })); }
+  function escribir(k, v) { return conDb(db => new Promise((ok, mal) => { const tx = db.transaction('kv', 'readwrite'); v === undefined ? tx.objectStore('kv').delete(k) : tx.objectStore('kv').put(v, k); tx.oncomplete = () => ok(); tx.onerror = () => mal(tx.error); tx.onabort = () => mal(tx.error || new Error('abort')); })); }
   const kCfg = () => 'cfg_' + O.app, kDat = () => 'datos_' + O.app;
 
   /* ---------- Cifrado ---------- */
@@ -120,7 +144,9 @@
         pin += k; pts();
         if (pin.length === 6) {
           ocupado = true; msg('Un momento…');
-          let r; try { r = await alListo(pin); } catch (e) { r = e.message || String(e); }
+          let r; try {
+            r = await Promise.race([alListo(pin), new Promise(res => setTimeout(() => res('Tardó demasiado. Cerrá Safari del todo y volvé a abrir la app.'), 25000))]);
+          } catch (e) { r = e.message || String(e); }
           ocupado = false;
           if (r !== true) { pin = ''; pts(); msg(r || 'PIN incorrecto', true); el.classList.remove('sacude'); void el.offsetWidth; el.classList.add('sacude'); }
         }
