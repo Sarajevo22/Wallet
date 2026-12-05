@@ -88,7 +88,14 @@
     removeItem(k) { delete MAPA[k]; programar(k); }
   };
   let grandeSucio = false;
-  function programar(k) { sucio = true; if (k === undefined || esGrande(k)) grandeSucio = true; clearTimeout(guardT); guardT = setTimeout(guardar, grandeSucio ? 1500 : 400); }
+  let sucioDesde = 0;
+  function programar(k) {
+    if (!sucio) sucioDesde = Date.now();
+    sucio = true; if (k === undefined || esGrande(k)) grandeSucio = true;
+    clearTimeout(guardT);
+    // Se junta lo que llega seguido, pero nunca se posterga más de 5 s
+    guardT = setTimeout(guardar, Math.max(0, Math.min(grandeSucio ? 1500 : 400, sucioDesde + 5000 - Date.now())));
+  }
   async function guardar() {
     clearTimeout(guardT);
     if (!sucio || !LLAVE) return;
