@@ -258,6 +258,16 @@ const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
 const mesTxt=k=>{const p=k.split('-');return cap(new Date(p[0],p[1]-1,1).toLocaleDateString('es-AR',{month:'long',year:'numeric'}))};
 const diaTxt=f=>{const p=f.split('-');return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})};
 const corto=f=>{const p=f.split('-');return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('es-AR',{day:'numeric',month:'short'})};
+// Total de Vencimientos: suma lo pendiente que vence hasta fin del mes en curso (hora de Buenos Aires),
+// incluidos los vencidos de meses anteriores que siguen sin pagar. Lo de meses siguientes va aparte.
+const mesAR=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Buenos_Aires',year:'numeric',month:'2-digit'}).format(new Date()).slice(0,7);
+function heroVenc(pend){
+  const m=mesAR(),z=()=>({ars:0,usd:0}),es=z(),des=z();
+  pend.forEach(x=>{const t=!x.f||String(x.f).slice(0,7)<=m?es:des;t.ars+=x.ars||0;t.usd+=x.usd||0});
+  const nom=new Date(+m.slice(0,4),+m.slice(5)-1,1).toLocaleDateString('es-AR',{month:'long'});
+  const sig=des.ars||des.usd?`<div class="usd" style="font-size:13px;margin-top:6px">Meses siguientes: ${[des.ars?money(des.ars):'',des.usd?money(des.usd,'USD'):''].filter(Boolean).join(' + ')}</div>`:'';
+  return `<small>A pagar en ${nom}</small><b>${money(es.ars)}</b>${es.usd?`<div class="usd">${money(es.usd,'USD')}</div>`:''}${sig}`;
+}
 /* ---------- Conexión con Apps Script (URL + clave guardadas en este iPhone) ---------- */
 // Todo se guarda cifrado en el iPhone (candado.js): ALM en lugar de localStorage
 const CFG={get(k){try{return ALM.getItem('billetera_'+k)||''}catch(e){return ''}},set(k,v){try{ALM.setItem('billetera_'+k,v)}catch(e){}}};
@@ -804,7 +814,7 @@ function vVenc(tab){
   return seg+(tab==='venc'?(ED()&&S.ven?vVencEd():vVencLista(d)):vTarjetas(d));
 }
 function vVencLista(d){
-  let h=`<div class="hero"><small>Pendiente de pago</small><b>${money(d.totalPend.ars)}</b>${d.totalPend.usd?`<div class="usd">${money(d.totalPend.usd,'USD')}</div>`:''}</div>`;
+  let h=`<div class="hero">${heroVenc(d.pendientes)}</div>`;
   const fila=x=>{
     const late=!x.pagado&&x.dias<0,soon=!x.pagado&&x.dias>=0&&x.dias<=3;
     const tag=x.pagado?'':late?'<span class="tag red">Vencido</span>':!x.pagado&&x.dias===0?'<span class="tag red">Hoy</span>':soon?`<span class="tag blue">${enDias(x.dias)}</span>`:'';
@@ -1509,8 +1519,7 @@ const autoV=x=>!(x.ed&&(x.ed.f||x.ed.ars||x.ed.usd)),ceroV=x=>!x.ars&&!x.usd;
 function vVencEd(){
   // Las tarjetas sin consumo (vencimiento en $0) no se muestran
   const d=S.ven,its=d.items.filter(x=>!(autoV(x)&&ceroV(x))),pend=its.filter(x=>!x.pagado),pag=its.filter(x=>x.pagado);
-  const tot=pend.reduce((a,x)=>({ars:a.ars+x.ars,usd:a.usd+x.usd}),{ars:0,usd:0});
-  let h=`<div class="hero"><small>Pendiente de pago</small><b>${money(tot.ars)}</b>${tot.usd?`<div class="usd">${money(tot.usd,'USD')}</div>`:''}</div>`;
+  let h=`<div class="hero">${heroVenc(pend)}</div>`;
   h+=pend.length?`<div class="card"><h2>Pendientes</h2>${pend.map(filaV).join('')}</div>`:'<div class="empty"><b>Todo pago</b>No hay vencimientos pendientes.</div>';
   if(pag.length)h+=`<div class="card"><details${S.verPag?' open':''} ontoggle="S.verPag=this.open"><summary>Pagados (${pag.length}) ›</summary>${pag.map(filaV).join('')}</details></div>`;
   h+=`<button class="btn add" onclick="formVencNuevo()">+ Nuevo vencimiento</button><p class="sub" style="text-align:center;margin-top:10px">Tocá el interruptor para marcar pagado (carga el pago en Movimientos). Tocá un vencimiento manual para editarlo.</p>`;
