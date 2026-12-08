@@ -3,7 +3,7 @@
 // Estrategia: se abre SIEMPRE desde la copia guardada (sin esperar a la red) y, por detrás,
 // se baja la versión de GitHub. Si cambió, queda guardada para la próxima apertura y se deja
 // la marca "__version_nueva" para que la app ofrezca "Actualizar".
-const CACHE = 'billetera-v13';
+const CACHE = 'billetera-v14';
 const ARCHIVOS = ['./', 'index.html', 'mac.html', 'candado.js', 'manifest.json', 'manifest-mac.json', 'icon-180.png', 'icon-512.png'];
 const MARCA = '__version_nueva';
 

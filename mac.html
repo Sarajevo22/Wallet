@@ -86,6 +86,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .tag{display:inline-block;font-size:12px;border-radius:99px;padding:2px 8px;background:#2d373e;color:var(--mu);margin-left:6px;vertical-align:1px}
 .tag.red{background:rgba(236,116,128,.18);color:var(--red)}
 .tag.blue{background:rgba(93,180,251,.16);color:var(--blue)}
+.tag.grn{background:rgba(111,220,165,.16);color:var(--grn)}
 .tag.vio{background:rgba(185,156,255,.18);color:#b99cff}
 details summary{list-style:none;cursor:pointer;color:var(--mu);font-size:15px;font-weight:600}
 details summary::-webkit-details-marker{display:none}
@@ -611,14 +612,14 @@ window.addEventListener('offline',()=>estado('sinred'));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-ultSync>60000)sincronizar()});
 setInterval(()=>{if(COLA.ops.length&&navigator.onLine)vaciarCola()},60000);
 // Pantallas de solo lectura (las mismas del iPhone)
-const API={App_inicio:['inicio',['fresh']],App_vencimientos:['vencimientos',['fresh']],App_cuotas:['cuotas',['fresh']],App_prestamo:['prestamo',['fresh']],App_activos:['activos',['fresh']],App_ipc:['ipc',['fresh']],App_super:['super',['fresh']],App_resumenAnual:['resumenAnual',['fresh']],App_salario:['salario',['fresh']]};
+const API={App_inicio:['inicio',['fresh']],App_vencimientos:['vencimientos',['fresh']],App_cuotas:['cuotas',['fresh']],App_prestamo:['prestamo',['fresh']],App_activos:['activos',['fresh']],App_ipc:['ipc',['fresh']],App_super:['super',['fresh']],App_resumenAnual:['resumenAnual',['fresh']],App_salario:['salario',['fresh']],App_alquiler:['alquiler',['fresh']]};
 function run(fn,...a){const m=API[fn],args={};m[1].forEach((p,i)=>{if(a[i])args[p]=a[i]});return post(m[0],args)}
 
 const S={cvista:'vig',cfin:null,ia:{},iames:'',iagen:false,iaerr:'',tab:'inicio',mes:'',tipo:'Todos',q:'',mov:null,ven:null,venc:null,cmes:'',L:null,ult:{},cat:'',volver:'',cuo:null};
 // Mismo orden que la barra del iPhone, en grupos separados por una línea fina (sin títulos)
 const SIDE=[[['inicio','Inicio'],['movs','Movimientos',1],['venc','Vencimientos',1],['tarj','Tarjetas',1],['cuotas','Cuotas'],['prest','Crédito']],
  [['consumos','Gastos por Categoría'],['super','Mercadería'],['anual','Resumen Anual']],
- [['activos','Activos',1],['salario','Salario'],['ipc','Inflación']],
+ [['activos','Activos',1],['salario','Salario'],['alquiler','Alquiler'],['ipc','Inflación']],
  [['ia','Análisis con IA'],['config','Configuración']]];
 function nav(){
   $('#side').innerHTML='<div class="brand"><img src="icon-180.png" alt="">Billetera</div>'+SIDE.map(g=>g.map(t=>`<button class="${S.tab===t[0]?'on':''}" onclick="${t[0]==='movs'?'S.cat=\'\';S.volver=\'\';':''}go('${t[0]}')">${t[1]}${t[2]?'<span class="ed">editable</span>':''}</button>`).join('')).join('<hr>');
@@ -840,7 +841,7 @@ async function go(tab,fresh,quieto){
   if(tab==='config')return config();
   S.tab=tab;nav();if(!quieto)window.scrollTo(0,0);
   if(fresh)setTimeout(()=>sincronizar(),50);
-  const v=$('#view');v.className=['ia','movs','venc','tarj','inicio','activos','super','cuotas','prest','anual','consumos','ipc','salario'].includes(tab)?'wide':'';$('#acts').innerHTML='';
+  const v=$('#view');v.className=['ia','movs','venc','tarj','inicio','activos','super','cuotas','prest','anual','consumos','ipc','salario','alquiler'].includes(tab)?'wide':'';$('#acts').innerHTML='';
   const T={inicio:['Inicio','App_inicio',vInicioMac],cuotas:['Cuotas','App_cuotas',vCuotas],prest:['Crédito','App_prestamo',vPrestMac],
     activos:['Activos','App_activos',vActivos],ipc:['Inflación','App_ipc',vIpcMac],super:['Mercadería','App_super',vSuper],
     anual:['Resumen Anual','App_resumenAnual',vAnual],consumos:['Gastos por Categoría','App_resumenAnual',vConsumos],salario:['Salario','App_salario',vSalario]};
@@ -903,6 +904,10 @@ async function go(tab,fresh,quieto){
       $('#ttl').textContent='Inflación';v.innerHTML=cargando;
       const [d,sa]=await Promise.all([run('App_ipc',!!fresh),run('App_salario',!!fresh).catch(()=>null)]);if(S.tab!=='ipc')return;
       S.ipcD=d;S.salD=sa;v.innerHTML=vIpcMac(d);
+    }else if(tab==='alquiler'){
+      $('#ttl').textContent='Alquiler';v.innerHTML=cargando;
+      const d=await run('App_alquiler',!!fresh).catch(alqFalta);if(S.tab!=='alquiler')return;
+      v.innerHTML=vAlquilerMac(d);
     }else if(tab==='salario'){
       $('#ttl').textContent='Salario';v.innerHTML=cargando;
       const [d,ip]=await Promise.all([run('App_salario',!!fresh),run('App_ipc',!!fresh).catch(()=>null)]);if(S.tab!=='salario')return;
@@ -1655,6 +1660,44 @@ function vSalarioMac(){
 
 
 
+
+/* ---------- Alquiler con ajuste por IPC (AppAlquiler.gs, pestaña Alquiler de la planilla) ---------- */
+const alqPct=n=>(n<0?'−':'+')+Math.abs(n).toFixed(2).replace('.',',')+'%';
+const alqMes=k=>mesTxt(k).toLowerCase();
+const alqMc=k=>mesCorto(k)+' '+k.slice(2,4);
+function alqDatos(d){
+  const P=d.periodos||[],V=P.filter(p=>p.estado!=='proximo').pop()||P[0],X=P.find(p=>p.estado==='proximo')||null;
+  return {P,V,X};
+}
+function alqProx(d,X,V){
+  if(!X)return `<div class="card"><h2>Próximo aumento</h2><p class="sub">${d.fin?'El contrato termina en '+esc(alqMes(d.fin))+'.':'No hay más ajustes para calcular.'}</p></div>`;
+  const faltan=(+X.desde.slice(0,4)-+d.hoy.slice(0,4))*12+(+X.desde.slice(5)-+d.hoy.slice(5));
+  const sinPub=X.meses.filter(m=>m.est),ult=X.meses[X.meses.length-1];
+  let h=`<div class="card"><h2>Próximo aumento · ${esc(cap(alqMes(X.desde)))} <span class="tag ${X.estimado?'blue':'grn'}">${X.real?'Monto real':X.estimado?'Estimado':'Confirmado'}</span></h2>`;
+  h+=`<div class="kv"><span>Nuevo alquiler</span><b>${money(X.valor)}</b></div>`;
+  h+=`<div class="kv"><span>Aumento</span><span>${alqPct(X.pct)} · ${money(X.valor-V.valor)} más</span></div>`;
+  h+=`<div class="kv"><span>Arranca</span><span>${faltan<=0?'Este mes':faltan===1?'El mes que viene':'En '+faltan+' meses'}</span></div>`;
+  h+=`<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:8px"><div class="sub" style="margin-bottom:4px">IPC que se usa (${X.meses.length} meses)</div>${X.meses.map(m=>`<div class="kv"><span>${esc(cap(alqMes(m.k)))}</span><span class="${m.est?'sub':''}">${m.est?'≈ ':''}${m.v.toFixed(2).replace('.',',')}%${m.est?' estimado':''}</span></div>`).join('')}<div class="kv"><span>Acumulado</span><b>${alqPct(X.ipcPct)}</b></div></div>`;
+  if(sinPub.length)h+=`<p class="nota" style="margin-top:8px">Todavía ${sinPub.length===1?'falta publicar 1 mes':'faltan publicar '+sinPub.length+' meses'}: se estiman con el promedio de los últimos ${d.estN} IPC publicados (${String(d.est).replace('.',',')}%). El monto queda confirmado cuando el INDEC publique el IPC de ${esc(alqMes(ult.k).split(' ')[0])} (a mediados de ${esc(alqMes(alqSumar(ult.k,1)).split(' ')[0])}).</p>`;
+  return h+'</div>';
+}
+function alqSumar(k,n){const y=+k.slice(0,4),m=+k.slice(5,7)-1+n,yy=y+Math.floor(m/12),mm=((m%12)+12)%12;return yy+'-'+String(mm+1).padStart(2,'0')}
+function alqHist(d,P){
+  return `<div class="card"><h2>Historial</h2>${P.map(p=>`<div class="kv"><span>${esc(cap(alqMc(p.desde)))} a ${esc(alqMc(p.hasta))}${p.estado==='vigente'?' <span class="tag blue">Ahora</span>':p.estado==='proximo'?` <span class="tag">${p.estimado?'Estimado':'Próximo'}</span>`:''}</span><span>${money(p.valor)}${p.n?` <span class="${p.pct>0?'pos':'sub'}" style="font-size:12px">${alqPct(p.pct)}</span>`:''}</span></div>`).join('')}<p class="nota" style="margin-top:8px">Ajuste cada ${d.cada} meses por IPC, desde ${esc(alqMes(d.inicio))} con ${money(d.monto)}.${P.some(p=>p.real)?' Los períodos con monto real usan lo que anotaste en la planilla.':''}</p></div>`;
+}
+function alqVsIpc(d,V){
+  const c=d.vsIpc;if(!c)return '';
+  const dif=((1+c.alq/100)/(1+c.ipc/100)-1)*100;
+  return `<div class="card"><h2>Alquiler vs. inflación</h2><div class="kv"><span>Inflación desde ${esc(alqMes(c.desde).split(' ')[0])}${c.hasta!==c.desde?' hasta '+esc(alqMes(c.hasta).split(' ')[0]):''}</span><span>${alqPct(c.ipc)}</span></div><div class="kv"><span>Lo que subió tu alquiler</span><span>${alqPct(c.alq)}</span></div><p class="nota" style="margin-top:8px">${Math.abs(dif)<0.5?'El alquiler va a la par de la inflación.':dif<0?`Hoy el alquiler está ${alqPct(dif).slice(1)} por debajo de la inflación: el ajuste llega con atraso y se empareja en cada aumento.`:`Hoy el alquiler está ${alqPct(dif).slice(1)} por encima de la inflación.`}</p></div>`;
+}
+const ALQ_NOTA='<p style="color:var(--mu);font-size:13px;margin:4px 2px 16px">Los datos del contrato (inicio, monto, cada cuántos meses y qué meses de IPC) se cambian en la pestaña <b>Alquiler</b> de la planilla.</p>';
+// Sin AppAlquiler.gs en Apps Script, el servidor no conoce la pantalla
+const alqFalta=e=>{if(/desconocida/i.test(String(e&&e.message)))e.message='Falta pegar AppAlquiler.gs en Apps Script y publicar una versión nueva (Implementar › Administrar implementaciones › Editar › Nueva versión).';throw e};
+function vAlquilerMac(d){
+  const {P,V,X}=alqDatos(d);if(!V)return '<div class="card"><p class="sub">No hay datos del contrato.</p></div>';
+  let h=`<div class="kpis" style="grid-template-columns:1.3fr 1fr 1fr">${kpi('Alquiler de '+esc(alqMes(d.hoy).split(' ')[0]),money(V.valor),'Vigente de '+esc(alqMes(V.desde))+' a '+esc(alqMes(V.hasta)),'',1)}${X?kpi('Próximo aumento · '+esc(alqMes(X.desde)),money(X.valor),alqPct(X.pct)+(X.estimado?' · estimado':' · confirmado')):''}${d.vsIpc?kpi('Inflación desde '+esc(alqMes(d.vsIpc.desde).split(' ')[0]),alqPct(d.vsIpc.ipc),'El alquiler subió '+alqPct(d.vsIpc.alq)):''}</div>`;
+  return h+dash(alqProx(d,X,V)+ALQ_NOTA,alqHist(d,P)+alqVsIpc(d,V),'minmax(0,1fr) minmax(0,1fr)');
+}
 
 // Inflación: tocar una barra muestra los datos de ese mes
 function selIpc(i){S.ipci=i;$('#view').innerHTML=vIpcMac(S.ipcD)}
