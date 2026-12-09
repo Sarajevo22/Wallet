@@ -1687,7 +1687,29 @@ async function accAct(n){
   let x;try{x=await actDe(n)}catch(e){toast(e.message,true);return}
   if(!x){toast('No encuentro ese activo en la pestaña Activos',true);return}S.edit=x;
   abrir(`<h2>${esc(x.n)}</h2><p class="info" style="margin-top:-4px">${esc(x.tipo)}${x.cant!==''?' · '+x.cant.toLocaleString('es-AR',{maximumFractionDigits:4})+' u.':''}${x.pa!==''?' · precio '+money(x.pa,x.mon)+(x.ed.pa?' (manual)':''):''}</p>
-  <div class="btns"><button class="btn pri" onclick="formAporte(${x.fila},'Aporte')">Aporte</button><button class="btn" onclick="formAporte(${x.fila},'Retiro')">Retiro</button><button class="btn" onclick="formAct(${x.fila})">Editar datos</button><button class="btn" onclick="cerrar()">Cancelar</button></div>`);
+  <div class="btns"><button class="btn pri" onclick="formAporte(${x.fila},'Aporte')">Aporte</button><button class="btn" onclick="formAporte(${x.fila},'Retiro')">Retiro</button><button class="btn" onclick="formAct(${x.fila})">Editar datos</button>${/^cerrad/i.test(x.est)?'':`<button class="btn" onclick="formCierre(${x.fila})">Cerrar activo</button>`}<button class="btn" onclick="cerrar()">Cancelar</button></div>`);
+}
+// Cerrar un activo: la app carga el Retiro del capital y el Interés en Movimientos (como la planilla al marcar "Cerrado")
+function cierreMovsHtml(x){
+  const ren=Math.round((x.act-x.inv)*100)/100,m=x.mon||'ARS',l=[];
+  if(x.inv)l.push(`<div class="kv"><span>Retiro ${esc(x.n)} · Inversiones</span>${money(x.inv,m)}</div>`);
+  if(ren)l.push(`<div class="kv"><span>Interés ${esc(x.n)} · Rendimiento Financiero</span><b class="${ren<0?'neg':'pos'}">${money(ren,m)}</b></div>`);
+  return l.length?l.join(''):'<div class="info">No hay capital ni rendimiento para cargar: solo se marca como cerrado.</div>';
+}
+function formCierre(fila){
+  const x=S.act&&S.act.items.find(i=>i.fila===fila);if(!x)return;S.edit=x;
+  abrir(`<h2>Cerrar ${esc(x.n)}</h2><form onsubmit="event.preventDefault();guardarCierre()">
+  <label>Fecha de cierre<input type="date" id="cF" value="${hoyYmd()}" max="${hoyYmd()}"></label>
+  <p class="sub" style="margin:10px 0 4px">Se cargan en Movimientos (Caja Ahorro):</p>${cierreMovsHtml(x)}
+  <div class="info">Con el último precio${x.upd?' ('+esc(corto(x.upd))+')':''}. Si el monto real fue otro, después corregilo en Movimientos.</div><div class="err" id="fErr"></div>
+  <div class="btns"><button class="btn pri">Cerrar activo</button><button type="button" class="btn" onclick="cerrar()">Cancelar</button></div></form>`);
+}
+async function guardarCierre(){
+  const x=S.edit,f=$('#cF').value;
+  if(!f){errF('Falta la fecha');return}
+  ocupado(true);
+  try{const r=await post('edActivoGuardar',{fila:x.fila,n:x.n,firma:x.firma,act:{est:'Cerrado'},fecha:f});cerrar();toast(r&&r.movs&&r.movs.length?'Activo cerrado · '+r.movs.length+' movimiento'+(r.movs.length>1?'s':'')+' cargado'+(r.movs.length>1?'s':''):'Activo cerrado');S.act=null;refrescar()}
+  catch(e){ocupado(false);errF(e.message)}
 }
 async function formAct(fila){
   try{if(!S.act)S.act=await post('edActivos')}catch(e){toast(e.message,true);return}
@@ -1717,7 +1739,7 @@ async function guardarAct(){
   }catch(e){errF(e.message);return}
   if(x&&!Object.keys(a).length){cerrar();return}
   ocupado(true);
-  try{await post('edActivoGuardar',x?{fila:x.fila,n:x.n,firma:x.firma,act:a}:{act:a});cerrar();toast(x?'Activo actualizado':'Activo agregado');S.act=null;refrescar()}
+  try{const r=await post('edActivoGuardar',x?{fila:x.fila,n:x.n,firma:x.firma,act:a}:{act:a});cerrar();toast(r&&r.movs&&r.movs.length?'Activo cerrado · Retiro e Interés cargados':x?'Activo actualizado':'Activo agregado');S.act=null;refrescar()}
   catch(e){ocupado(false);errF(e.message)}
 }
 async function formAporte(fila,tipo){

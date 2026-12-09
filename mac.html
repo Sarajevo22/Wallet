@@ -1277,7 +1277,7 @@ function vActivosEd(){
   const d=S.actR,e=S.act;
   let h=vActivos(Object.assign({},d,{activos:[],cerrados:[]})).replace('<div class="empty"><b>Sin activos</b>No hay activos con estado Activo.</div>','');
   const act=e.items.filter(x=>!/^cerrad/i.test(x.est)),cer=e.items.filter(x=>/^cerrad/i.test(x.est));
-  const tabla=items=>`<table class="tb"><thead><tr><th>Activo</th><th class="r">Cantidad</th><th class="r">Precio compra</th><th class="r">Precio actual</th><th class="r">Invertido</th><th class="r">Actual</th><th class="r">Rend.</th><th>Desde</th><th></th></tr></thead><tbody>${items.map(x=>`<tr class="it" onclick="formAct(${x.fila})"><td><div>${esc(x.n)}</div><div class="sub">${esc(x.tipo)}${x.venc?' · vence '+esc(corto(x.venc)):''}${x.tna!==''?' · TNA '+pct(x.tna):''}</div></td><td class="r">${x.cant===''?'<span class="sub">—</span>':x.cant.toLocaleString('es-AR',{maximumFractionDigits:4})}</td><td class="r">${x.pc===''?'<span class="sub">—</span>':money(x.pc,x.mon)}</td><td class="r">${x.pa===''?'<span class="sub">—</span>':money(x.pa,x.mon)}<div class="sub">${x.ed.pa?'manual':'automático'}${x.upd?' · '+esc(corto(x.upd)):''}</div></td><td class="r">${money(x.inv,x.mon)}</td><td class="r">${money(x.act,x.mon)}</td><td class="r ${pctCls(x.pct)}">${esc(x.pct||'—')}</td><td>${x.ini?esc(corto(x.ini)):'—'}</td><td class="ac"><button onclick="event.stopPropagation();formAporte(${x.fila},'Aporte')">Aporte</button><button onclick="event.stopPropagation();formAporte(${x.fila},'Retiro')">Retiro</button><button onclick="event.stopPropagation();formAct(${x.fila})">Editar</button></td></tr>`).join('')}</tbody></table>`;
+  const tabla=items=>`<table class="tb"><thead><tr><th>Activo</th><th class="r">Cantidad</th><th class="r">Precio compra</th><th class="r">Precio actual</th><th class="r">Invertido</th><th class="r">Actual</th><th class="r">Rend.</th><th>Desde</th><th></th></tr></thead><tbody>${items.map(x=>`<tr class="it" onclick="formAct(${x.fila})"><td><div>${esc(x.n)}</div><div class="sub">${esc(x.tipo)}${x.venc?' · vence '+esc(corto(x.venc)):''}${x.tna!==''?' · TNA '+pct(x.tna):''}</div></td><td class="r">${x.cant===''?'<span class="sub">—</span>':x.cant.toLocaleString('es-AR',{maximumFractionDigits:4})}</td><td class="r">${x.pc===''?'<span class="sub">—</span>':money(x.pc,x.mon)}</td><td class="r">${x.pa===''?'<span class="sub">—</span>':money(x.pa,x.mon)}<div class="sub">${x.ed.pa?'manual':'automático'}${x.upd?' · '+esc(corto(x.upd)):''}</div></td><td class="r">${money(x.inv,x.mon)}</td><td class="r">${money(x.act,x.mon)}</td><td class="r ${pctCls(x.pct)}">${esc(x.pct||'—')}</td><td>${x.ini?esc(corto(x.ini)):'—'}</td><td class="ac"><button onclick="event.stopPropagation();formAporte(${x.fila},'Aporte')">Aporte</button><button onclick="event.stopPropagation();formAporte(${x.fila},'Retiro')">Retiro</button><button onclick="event.stopPropagation();formAct(${x.fila})">Editar</button>${/^cerrad/i.test(x.est)?'':`<button onclick="event.stopPropagation();formCierre(${x.fila})">Cerrar</button>`}</td></tr>`).join('')}</tbody></table>`;
   h+=`<div class="tcard"><h2>Activos (${act.length})</h2>${act.length?tabla(act):'<p class="sub" style="padding:12px">No hay activos con estado Activo.</p>'}</div>`;
   if(cer.length)h+=`<div class="tcard"><details><summary style="padding:12px">Cerrados (${cer.length})</summary>${tabla(cer)}</details></div>`;
   h+='<p class="sub">Los precios los actualiza el script de precios, salvo los marcados como manual. Aportes y retiros se cargan como movimientos de Inversiones con el nombre del activo, y la planilla los suma sola.</p>';
@@ -1315,7 +1315,7 @@ async function guardarAct(){
   }catch(e){$('#fErr').textContent=e.message;return}
   if(x&&!Object.keys(a).length){cerrar();return}
   ocupado(true);
-  try{await post('edActivoGuardar',x?{fila:x.fila,n:x.n,firma:x.firma,act:a}:{act:a});cerrar();toast(x?'Activo actualizado':'Activo agregado');go('activos',true)}
+  try{const r=await post('edActivoGuardar',x?{fila:x.fila,n:x.n,firma:x.firma,act:a}:{act:a});cerrar();toast(r&&r.movs&&r.movs.length?'Activo cerrado · Retiro e Interés cargados':x?'Activo actualizado':'Activo agregado');go('activos',true)}
   catch(e){ocupado(false);$('#fErr').textContent=e.message}
 }
 function formAporte(fila,tipo){
@@ -1328,6 +1328,28 @@ function formAporte(fila,tipo){
   </div><div class="info">Se carga en Movimientos como “${tipo} ${esc(x.n)}”, categoría Inversiones. La planilla lo suma solo al activo.</div><div class="err" id="fErr"></div>
   <div class="btns"><button type="button" class="btn" onclick="cerrar()">Cancelar</button><button class="btn pri">Cargar ${tipo.toLowerCase()}</button></div></form>`);
   setTimeout(()=>$('#pM').focus(),30);
+}
+// Cerrar un activo: la app carga el Retiro del capital y el Interés en Movimientos (como la planilla al marcar "Cerrado")
+function cierreMovsHtml(x){
+  const ren=Math.round((x.act-x.inv)*100)/100,m=x.mon||'ARS',l=[];
+  if(x.inv)l.push(`<div class="kv"><span>Retiro ${esc(x.n)} · Inversiones</span>${money(x.inv,m)}</div>`);
+  if(ren)l.push(`<div class="kv"><span>Interés ${esc(x.n)} · Rendimiento Financiero</span><b class="${ren<0?'neg':'pos'}">${money(ren,m)}</b></div>`);
+  return l.length?l.join(''):'<div class="info">No hay capital ni rendimiento para cargar: solo se marca como cerrado.</div>';
+}
+function formCierre(fila){
+  const x=S.act.items.find(i=>i.fila===fila);if(!x)return;S.edit=x;
+  abrir(`<h2>Cerrar ${esc(x.n)}</h2><form onsubmit="event.preventDefault();guardarCierre()"><div class="fg">
+  <label>Fecha de cierre<input type="date" id="cF" value="${hoyYmd()}" max="${hoyYmd()}" required></label></div>
+  <p class="sub" style="margin:10px 0 4px">Se cargan en Movimientos (Caja Ahorro):</p>${cierreMovsHtml(x)}
+  <div class="info">Con el último precio${x.upd?' ('+esc(corto(x.upd))+')':''}. Si el monto real fue otro, después corregilo en Movimientos.</div><div class="err" id="fErr"></div>
+  <div class="btns"><button type="button" class="btn" onclick="cerrar()">Cancelar</button><button class="btn pri">Cerrar activo</button></div></form>`);
+}
+async function guardarCierre(){
+  const x=S.edit,f=$('#cF').value;
+  if(!f){$('#fErr').textContent='Falta la fecha';return}
+  ocupado(true);
+  try{const r=await post('edActivoGuardar',{fila:x.fila,n:x.n,firma:x.firma,act:{est:'Cerrado'},fecha:f});cerrar();toast(r&&r.movs&&r.movs.length?'Activo cerrado · '+r.movs.length+' movimiento'+(r.movs.length>1?'s':'')+' cargado'+(r.movs.length>1?'s':''):'Activo cerrado');go('activos',true)}
+  catch(e){ocupado(false);$('#fErr').textContent=e.message}
 }
 async function guardarAporte(tipo){
   const x=S.edit,m=aNum($('#pM').value),c=$('#pC').value,f=$('#pF').value;
