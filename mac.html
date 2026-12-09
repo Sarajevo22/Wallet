@@ -1332,7 +1332,7 @@ function formAporte(fila,tipo){
 // Cerrar un activo: la app carga el Retiro del capital y el Interés en Movimientos (como la planilla al marcar "Cerrado")
 function cierreMovsHtml(x){
   const ren=Math.round((x.act-x.inv)*100)/100,m=x.mon||'ARS',l=[];
-  if(x.inv)l.push(`<div class="kv"><span>Retiro ${esc(x.n)} · Inversiones</span>${money(x.inv,m)}</div>`);
+  if(x.inv>0)l.push(`<div class="kv"><span>Retiro ${esc(x.n)} · Inversiones</span>${money(x.inv,m)}</div>`);
   if(ren)l.push(`<div class="kv"><span>Interés ${esc(x.n)} · Rendimiento Financiero</span><b class="${ren<0?'neg':'pos'}">${money(ren,m)}</b></div>`);
   return l.length?l.join(''):'<div class="info">No hay capital ni rendimiento para cargar: solo se marca como cerrado.</div>';
 }
