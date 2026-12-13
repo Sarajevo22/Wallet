@@ -552,7 +552,7 @@ const hoyK=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth(
 const mesCorto=k=>{const p=k.split('-');return new Date(p[0],p[1]-1,1).toLocaleDateString('es-AR',{month:'short'}).replace('.','')};
 
 function nav(){
-  const bn=$('#bNuevo');if(bn){bn.style.display=ED()&&!['x','config'].includes(S.tab)?'':'none';bn.setAttribute('aria-label',S.tab==='venc'?'Nuevo vencimiento':'Nuevo movimiento')}
+  const bn=$('#bNuevo');if(bn){bn.style.display=ED()&&!['x','config'].includes(S.tab)?'':'none';bn.setAttribute('aria-label',S.tab==='venc'?'Nuevo vencimiento':S.tab==='activos'?'Nuevo activo':'Nuevo movimiento')}
   const bi=$('#bIA');if(bi){bi.style.display=ED()&&S.tab==='inicio'?'':'none';if(!bi.innerHTML)bi.innerHTML=ICO_IA}
   const n=$('#nav');
   if(!n.firstChild){
@@ -1012,7 +1012,7 @@ function vActivos(d){
   if(d.activos.length)h+=`<div class="card"><h2>Activos (${d.activos.length})</h2>${d.activos.map(fila).join('')}</div>`;
   else h+='<div class="empty"><b>Sin activos</b>No hay activos con estado Activo.</div>';
   if(d.cerrados.length)h+=`<div class="card"><details><summary>Cerrados (${d.cerrados.length})</summary>${d.cerrados.map(fila).join('')}</details></div>`;
-  if(ED())h+=`<button class="btn add" onclick="formAct(0)">+ Nuevo activo</button><p class="sub" style="text-align:center;margin-top:10px">Tocá un activo para cargar un aporte o retiro, o editar sus datos.</p>`;
+  if(ED())h+=`<p class="sub" style="text-align:center;margin-top:10px">Tocá + arriba para agregar un activo. Tocá un activo para cargar un aporte o retiro, o editar sus datos.</p>`;
   return h;
 }
 function vIpc(d){
@@ -1620,8 +1620,8 @@ async function guardarVenc(){
   try{await post('edVencGuardar',a);cerrar();toast('Vencimiento actualizado');await recargarVencs()}
   catch(e){ocupado(false);errF(e.message)}
 }
-// El + del encabezado: en Vencimientos agrega un vencimiento; en el resto, un movimiento
-function nuevoMas(){S.tab==='venc'?formVencNuevo():formMov(0)}
+// El + del encabezado: en Vencimientos agrega un vencimiento, en Activos un activo; en el resto, un movimiento
+function nuevoMas(){S.tab==='venc'?formVencNuevo():S.tab==='activos'?formAct(0):formMov(0)}
 async function formVencNuevo(){
   try{await listas()}catch(e){toast(e.message,true);return}
   const cats=[...new Set(S.ven.items.map(i=>i.cat).filter(Boolean))].sort();S.edit=null;
