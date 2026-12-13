@@ -234,7 +234,7 @@ body.fijo{overflow:hidden}
 </head>
 <body>
 <div id="app">
-  <header><h1 id="ttl">Inicio</h1><div class="hb"><button class="rb ia" id="bIA" aria-label="Preguntale a tu billetera" onclick="asisAbrir()" style="display:none"></button><button class="rb mas" id="bNuevo" aria-label="Nuevo movimiento" onclick="formMov(0)" style="display:none">+</button><button class="rb ojo" id="bOjo" aria-label="Ocultar montos" onclick="ojo()"></button><button class="rb" aria-label="Actualizar" onclick="go(S.tab,true)">&#8635;</button></div></header><div id="est" class="est"></div><button id="vnueva" class="vnueva" onclick="actualizarApp()">Hay una versión nueva de la app · <b>Actualizar</b></button>
+  <header><h1 id="ttl">Inicio</h1><div class="hb"><button class="rb ia" id="bIA" aria-label="Preguntale a tu billetera" onclick="asisAbrir()" style="display:none"></button><button class="rb mas" id="bNuevo" aria-label="Nuevo movimiento" onclick="nuevoMas()" style="display:none">+</button><button class="rb ojo" id="bOjo" aria-label="Ocultar montos" onclick="ojo()"></button><button class="rb" aria-label="Actualizar" onclick="go(S.tab,true)">&#8635;</button></div></header><div id="est" class="est"></div><button id="vnueva" class="vnueva" onclick="actualizarApp()">Hay una versión nueva de la app · <b>Actualizar</b></button>
   <main id="view"></main>
 </div>
 <nav id="nav"></nav>
@@ -552,7 +552,7 @@ const hoyK=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth(
 const mesCorto=k=>{const p=k.split('-');return new Date(p[0],p[1]-1,1).toLocaleDateString('es-AR',{month:'short'}).replace('.','')};
 
 function nav(){
-  const bn=$('#bNuevo');if(bn)bn.style.display=ED()&&!['x','config'].includes(S.tab)?'':'none';
+  const bn=$('#bNuevo');if(bn){bn.style.display=ED()&&!['x','config'].includes(S.tab)?'':'none';bn.setAttribute('aria-label',S.tab==='venc'?'Nuevo vencimiento':'Nuevo movimiento')}
   const bi=$('#bIA');if(bi){bi.style.display=ED()&&S.tab==='inicio'?'':'none';if(!bi.innerHTML)bi.innerHTML=ICO_IA}
   const n=$('#nav');
   if(!n.firstChild){
@@ -1567,7 +1567,7 @@ function vVencEd(){
   let h=`<div class="hero">${heroVenc(pend)}</div>`;
   h+=pend.length?`<div class="card"><h2>Pendientes</h2>${pend.map(filaV).join('')}</div>`:'<div class="empty"><b>Todo pago</b>No hay vencimientos pendientes.</div>';
   if(pag.length)h+=`<div class="card"><details${S.verPag?' open':''} ontoggle="S.verPag=this.open"><summary>Pagados (${pag.length}) ›</summary>${pag.map(filaV).join('')}</details></div>`;
-  h+=`<button class="btn add" onclick="formVencNuevo()">+ Nuevo vencimiento</button><p class="sub" style="text-align:center;margin-top:10px">Tocá el interruptor para marcar pagado (carga el pago en Movimientos). Tocá un vencimiento manual para editarlo o pasarlo al mes siguiente.</p>`;
+  h+=`<p class="sub" style="text-align:center;margin-top:10px">Tocá + arriba para agregar un vencimiento. Tocá el interruptor para marcar pagado (carga el pago en Movimientos). Tocá un vencimiento manual para editarlo o pasarlo al mes siguiente.</p>`;
   return h;
 }
 function filaV(x){
@@ -1620,6 +1620,8 @@ async function guardarVenc(){
   try{await post('edVencGuardar',a);cerrar();toast('Vencimiento actualizado');await recargarVencs()}
   catch(e){ocupado(false);errF(e.message)}
 }
+// El + del encabezado: en Vencimientos agrega un vencimiento; en el resto, un movimiento
+function nuevoMas(){S.tab==='venc'?formVencNuevo():formMov(0)}
 async function formVencNuevo(){
   try{await listas()}catch(e){toast(e.message,true);return}
   const cats=[...new Set(S.ven.items.map(i=>i.cat).filter(Boolean))].sort();S.edit=null;
